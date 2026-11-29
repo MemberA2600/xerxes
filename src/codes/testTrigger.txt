@@ -2,5 +2,6 @@
 #  Testing Trigger  #
 #                   #
 
- startMap?
+ startMap,
+ horcsog(fos,1)?
  call(testAction)!

@@ -25,7 +25,7 @@ MODULE sprite7up
                                      changeSprite, changeSpriteEditor, addPointerToLastSpritePoz, &
                                      checkCollision, addPointerByNameXY, layerBlocks, checkAllCollisions, &
                                      DROPALLUNITS, reorderPoz, checkForPossibleOverlaps, addPointerByName, &
-                                     SETPOINTERBYNAME, changeXY
+                                     SETPOINTERBYNAME, changeXY, getSpritePozNamesByType
 
     type SpriteObj 
          integer(2)               :: w, h, spriteI
@@ -834,6 +834,53 @@ MODULE sprite7up
         if (rc /= 0) call displayDebug("Failed to deallocate temp for All finder!")   
 
     end subroutine 
+
+    subroutine getSpritePozNamesByType(list, typ)
+         integer(1)                                         :: typ, rc
+         integer(4)                                         :: i, counter, b, iP
+         character(NAME_MAX_LEN), dimension(:), allocatable :: list
+
+         if (allocated(list)) then
+           deallocate(list, stat = rc)   
+             if (rc /= 0) call displayDebug("Failed to deallocate list of collected names!")
+         end if 
+
+         counter = 0
+
+         do b = 1, layerNum, 1
+            do i = 1, layerBlocks(b)%nextIndexP, 1
+               iP = layerBlocks(b)%pozList(i)%ind  
+    
+               if (layerBlocks(b)%pozList(i)%typFlag /= typ) cycle 
+    
+               if ((layerBlocks(b)%spriteList(ip)%active             .EQV. .TRUE.) .AND. &
+                   (associated(layerBlocks(b)%spriteList(ip)%imageF) .EQV. .TRUE.)) then    
+                    counter = counter + 1
+                end if 
+            end do    
+         end do
+
+
+         allocate(list(counter), stat = rc)   
+         if (rc /= 0) call displayDebug("Failed to allocate list of collected names!")
+   
+         counter = 0
+
+         do b = 1, layerNum, 1
+            do i = 1, layerBlocks(b)%nextIndexP, 1
+               iP = layerBlocks(b)%pozList(i)%ind  
+    
+               if (layerBlocks(b)%pozList(i)%typFlag /= typ) cycle 
+    
+               if ((layerBlocks(b)%spriteList(ip)%active             .EQV. .TRUE.) .AND. &
+                   (associated(layerBlocks(b)%spriteList(ip)%imageF) .EQV. .TRUE.)) then    
+                    counter       = counter + 1
+                    list(counter) = layerBlocks(b)%pozList(i)%name
+                end if 
+            end do    
+         end do
+
+    end subroutine
 
     subroutine offSetCorr()
 

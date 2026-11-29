@@ -121,6 +121,10 @@
 !    Put tests here!  
 !
 
+      !call displayDebugNum(strToNum("5"))  
+      !call displayDebugNum(strToNum("  33 "))  
+      !call displayDebugNum(strToNum(" 31025   "))  
+
       !call var1%setAsInt (69)
       !call var2%setAsChar("Pacal:")
           

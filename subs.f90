@@ -23,13 +23,29 @@ MODULE subs
                            randInt, getTime, FileDialog, countCharInString, &
                            getNextPoz, dFile, f2bitsTo1Bit, getNullTermString, &
                            CWD, setCWD, getScreenSizeId, getSpeed, getDir, getLastOK, &
-                           stringHas, WDialogGetStringA 
+                           stringHas, WDialogGetStringA, isNum 
 
       CHARACTER(20)     :: msgString
       INTEGER(KIND = 1) :: speed, timer, screenSize
       CHARACTER(MAX_PATH_LEN) :: CWDReal  
 
       CONTAINS  
+
+      function isNum(c, negativeAllowed) result(r)
+          character(*)   :: c
+          logical        :: r, negativeAllowed  
+
+          r = .FALSE.  
+
+          if (c == "") return  
+
+          if ((negativeAllowed .EQV. .FALSE.) .OR. len(c) == 1) then  
+              r = (verify(trim(c), '0123456789') == 0) 
+          else
+              r = ((verify(c(1:1), '-0123456789') == 0) .AND. (verify(trim(c(2:len(c))), '0123456789') == 0))
+          end if    
+
+      end function  
 
       subroutine WDialogGetStringA(i, d)
            integer                                  :: i, L

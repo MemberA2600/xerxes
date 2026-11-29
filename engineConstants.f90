@@ -181,9 +181,17 @@ MODULE engineConstants
 
     integer(1), parameter :: ALIGN_CENTER  = 1, ALIGN_BOTTOM = 2
     integer(1), parameter :: FOLLOWER_STEP = 12
+    integer(1), parameter :: NUMBER_OF_STATEMENTPARAMS = 5
 
-    integer(1),   parameter :: FALSE = 0, TRUE = 1
-    integer(1),   parameter :: VAR_NULL = 0, VAR_INT = 1, VAR_CHAR = 2
+    integer(1), parameter :: FALSE = 0, TRUE = 1
+    integer(1), parameter :: VAR_NULL = 0, VAR_INT = 1, VAR_CHAR = 2
+
+    integer(1), parameter :: TRIGGER_TYPE_STARTMAP    = 1, &
+                              ACTION_TYPE_CALL        = 1, &
+                              ACTION_TYPE_NAME        = 2, & 
+                              ACTION_TYPE_SPAWNPLAYER = 3, & 
+                              ACTION_TYPE_ADDFOLLOWER = 4     
+
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &
                                delimiterOrChar = "|", paramsOpenChar = "(", paramsCloseChar = ")", escapeChar = "\" 

@@ -16,7 +16,7 @@ MODULE GameObject
     private
     public   :: objManagerWindow, objectWindowThings, initSpriteNameListPointers, &
                 loadObjFile, initObjList, dropObjList, getGameObjByName, ObjectData, &
-                getEditorSprite, getSprite, getUnitNames, getDirFromName       
+                getEditorSprite, getSprite, getUnitNames, getDirFromName, getGameObjNamesByType       
 
     logical               :: canKill, bullshit
     integer(1)            :: changedPage = 0
@@ -173,6 +173,38 @@ MODULE GameObject
          end do
 
          call displayDebug("No Game Object for " // name // "!")
+
+    end subroutine
+
+    subroutine getGameObjNamesByType(list, typ)
+         integer(1)                                         :: typ, rc
+         integer(4)                                         :: num, counter
+         character(NAME_MAX_LEN), dimension(:), allocatable :: list
+
+         if (allocated(list)) then
+           deallocate(list, stat = rc)   
+             if (rc /= 0) call displayDebug("Failed to deallocate list of collected names!")
+         end if 
+
+         counter = 0
+
+         do num = 1, size(gameObjectList), 1
+            if (gameObjectList(num)%objType == typ) then    
+                counter = counter + 1
+            end if
+         end do
+
+         allocate(list(counter), stat = rc)   
+         if (rc /= 0) call displayDebug("Failed to allocate list of collected names!")
+   
+         counter = 0
+
+         do num = 1, size(gameObjectList), 1
+            if (gameObjectList(num)%objType == typ) then    
+                counter       = counter + 1
+                list(counter) = gameObjectList(num)%name
+            end if
+         end do
 
     end subroutine
 
@@ -698,9 +730,8 @@ MODULE GameObject
                select case(gameObjectList(num)%objtype) 
                case(TYPE_FLOOR) 
 
-                  bool = (verify(gameObjectList(num)%name(&
-                         len_trim(gameObjectList(num)%name):len_trim(gameObjectList(num)%name)), &
-                                 '0123456789') == 0) 
+                  bool = isNum(gameObjectList(num)%name(&
+                         len_trim(gameObjectList(num)%name):len_trim(gameObjectList(num)%name)), .FALSE.) 
 
                   If (((bool .EQV. .FALSE.) .AND. flag == COLLECT_BASEFLOOR)   .OR. &
                       ( flag == COLLECT_NORMAL))  add = .TRUE.

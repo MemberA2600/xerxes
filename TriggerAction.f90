@@ -9,6 +9,8 @@ MODULE TriggerAction
     USE engineConstants
     USE inpout
     USE dict
+    USE gameobject
+    USE sprite7up
 
     implicit none
     
@@ -16,9 +18,18 @@ MODULE TriggerAction
     public                          :: triggerGroup, actionGroup, trigger, action, &
                                        removeTriggersAndActions, triggers, actions, &
                                        triggerActionWindow, triggerActionLoop, var, loadSyntax, &
-                                       actionText, triggerText     
+                                       actionText, triggerText, strToNum     
 
     character(:), allocatable, target          :: actionText, triggerText
+
+    type allocStr
+         character(:) , allocatable                          :: str
+    end type
+
+    type stStruct
+        character(:)  , allocatable                          :: command
+        type(allocStr), dimension(NUMBER_OF_STATEMENTPARAMS) :: params
+    end type
 
     type command
          character(NAME_MAX_LEN)               :: name
@@ -57,8 +68,8 @@ MODULE TriggerAction
     end type
 
     type triggerGroup
-        character(NAME_MAX_LEN)                  :: action 
-        type(trigger), dimension(:), allocatable :: triggerList
+        character(NAME_MAX_LEN), dimension(:), allocatable :: actions 
+        type(trigger), dimension(:), allocatable           :: triggerList
         contains
         
         procedure :: dropTriggerList             => dropTriggerList
@@ -472,7 +483,7 @@ MODULE TriggerAction
 
         do ind = 1, len_trim(txt), 1
             if (insideComment .EQV. .FALSE.) then
-               if (escaped(txt, bracketLevel, ind, paramsOpenChar, paramsCloseChar)) cycle 
+               if (escaped(txt, ind, paramsOpenChar, paramsCloseChar)) cycle 
                call changeBL(txt, bracketLevel, ind) 
             end if
 
@@ -501,9 +512,11 @@ MODULE TriggerAction
         startInd     = 1
         groupNum     = 0
 
+        call removeNewlines(noComments)
+
         do ind = 1, len_trim(noComments), 1
  
-           if (escaped(noComments, bracketLevel, ind, paramsOpenChar, paramsCloseChar)) cycle 
+           if (escaped(noComments, ind, paramsOpenChar, paramsCloseChar)) cycle 
            call changeBL(noComments, bracketLevel, ind) 
 
            if (bracketLevel /= 0) cycle
@@ -518,10 +531,17 @@ MODULE TriggerAction
                    call processGroupA(group, errorText, validate, groupNum) 
                end if 
                 
+               deallocate(group     , stat = rc)  
+               if (rc /= 0) call displayDebug("Failed to deallocate group!") 
+
                startInd = ind + 1 
            end if
 
         end do
+    
+        if (bracketLevel /= 0) then
+            call buildError(errorText, 0, 0, 0, "parenthesesNumberError", paramsCloseChar // " " // paramsCloseChar)
+        end if    
 
         if (validate) then
             call WDialogPutString(IDF_Errors, errorText)
@@ -540,9 +560,6 @@ MODULE TriggerAction
         deallocate(noComments, stat = rc)  
         if (rc /= 0) call displayDebug("Failed to deallocate noComments!") 
 
-        deallocate(group     , stat = rc)  
-        if (rc /= 0) call displayDebug("Failed to deallocate group!") 
-
         deallocate(errorText , stat = rc)  
         if (rc /= 0) call displayDebug("Failed to deallocate errorText!") 
 
@@ -558,16 +575,15 @@ MODULE TriggerAction
 
     end subroutine
 
-    function escaped(txt, bl, i, op1, op2) result(r)
+    function escaped(txt, i, op1, op2) result(r)
         character(*)                :: txt, op1, op2
         logical                     :: r
-        integer(2)                  :: bl
         integer(8)                  :: i
 
         r = .FALSE.
 
         if (txt(i:i) == op1 .OR. txt(i:i) == op2) then 
-            if (bl > 1 .AND. i > 1) then
+            if (i > 1) then
                 if (txt(i-1 :i-1) == escapeChar) then
                     r = .TRUE.          
                     return
@@ -582,61 +598,537 @@ MODULE TriggerAction
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(triggerGroup)                       :: tempTriggerGroup
+        type(actionGroup)                        :: tempActionGroup
+
         integer(2), intent(in)                   :: groupNum 
-        integer(8)                               :: ind, startInd
-        integer(2)                               :: statementNum, countTriggerCloser, bracketLevel 
+        integer(8)                               :: ind, startInd, closeTriggerPos
+        integer(2)                               :: countTriggerCloser, bracketLevel 
+        character(:), allocatable                :: triggerPart, actionPart
 
-        statementNum = 0
-
-        tempTriggerGroup%action    = ""
         countTriggerCloser         = 0 
+        tempActionGroup%name       = ""
+        tempActionGroup%nextACtion = ""
 
         bracketLevel               = 0
+        closeTriggerPos            = 0
 
         do ind = 1, len_trim(txt), 1
            if (txt(ind:ind) == closeTriggerChar) then 
-               if (escaped(txt, bracketLevel, ind, paramsOpenChar, paramsCloseChar)) cycle  
+               if (escaped(txt, ind, paramsOpenChar, paramsCloseChar)) cycle  
                call changeBL(txt, bracketLevel, ind)
     
                if (bracketLevel /= 0) cycle
-      
-               if (escaped(txt, bracketLevel, ind, closeTriggerChar, closeTriggerChar) .EQV. .FALSE.) &
-                   countTriggerCloser = countTriggerCloser + 1  
-    
+
+               if (escaped(txt, ind, closeTriggerChar, closeTriggerChar)) cycle 
+
+               countTriggerCloser = countTriggerCloser + 1     
                if (countTriggerCloser > 1) exit     
+               closeTriggerPos = ind 
+
            end if     
         end do     
 
         select case(countTriggerCloser)
         case(0)
-            call buildError(errorText, groupNum, 0, "noTriggerCloserFound", closeTriggerChar)
+            call buildError(errorText, groupNum, 0, 0, "noTriggerCloserFound", closeTriggerChar)
             return
         case(2)
-            call buildError(errorText, groupNum, 0, "tooManyTriggerClosersFound", closeTriggerChar)
+            call buildError(errorText, groupNum, 0, 0, "tooManyTriggerClosersFound", closeTriggerChar)
             return
         end select
 
+        triggerPart = txt(1:closeTriggerPos - 1)
+        actionPart  = txt(closeTriggerPos + 1:len_trim(txt) - 1)
+        
+        call processTriggers(triggerPart, errorText, validate, groupNum, tempTriggerGroup)
+        call processActions( actionPart , errorText, validate, groupNum, tempActionGroup , .TRUE.)
+
+        if (errorText == "" .AND. (validate .EQV. .FALSE.)) call addNewTriggerGroup(tempTriggerGroup)
+
+        call tempTriggerGroup%dropTriggerList()
     end subroutine
 
-    subroutine buildError(errorText, groupNum, actionNum, key, extra)
+    subroutine processTriggers(txt, errorText, validate, groupNum, tempTriggerGroup)
+        logical                                  :: validate
+        character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
-        integer(2), intent(in)                   :: groupNum, actionNum 
+        type(triggerGroup), intent(inout)        :: tempTriggerGroup
+        type(trigger)                            :: tempTrigger
+        integer(2), intent(in)                   :: groupNum 
+
+        integer(2)                               :: actionNum, bracketLevel, countOpen, countClose  
+        integer(8)                               :: ind, startInd
+        integer(1)                               :: rc, ind2
+        logical                                  :: OR
+        character(:), allocatable                :: statementText
+        type(stStruct)                           :: statementStruct
+
+        actionNum = 0
+        startInd  = 1    
+        
+        do
+            if (startInd >= len_trim(txt)) exit
+            countOpen     = 0
+            countClose    = 0
+            statementText = ""
+
+            do ind = startInd, len_trim(txt), 1
+               if (txt(ind:ind) == paramsOpenChar .OR. txt(ind:ind) == paramsCloseChar) then      
+                   if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) &  
+                       call changeBL(txt, bracketLevel, ind) 
+
+                   if (txt(ind:ind) == paramsOpenChar  .AND. bracketLevel == 1) countOpen  = countOpen  + 1 
+                   if (txt(ind:ind) == paramsCloseChar .AND. bracketLevel  < 1) countClose = countClose + 1 
+                  
+               end if 
+
+               OR = .FALSE. 
+
+               if (bracketLevel /= 0) cycle
+
+               if (ind < len_trim(txt)) then 
+                   if (txt(ind:ind) /= delimiterNormChar .AND. txt(ind:ind) /= delimiterOrChar) cycle      
+                   if (escaped(txt, ind, delimiterNormChar , delimiterOrChar)) cycle
+
+                   if (txt(ind:ind) == delimiterOrChar) OR = .TRUE.
+               end if 
+
+               actionNum = actionNum + 1 
+
+               if (countOpen == countClose .AND. countClose < 2) then 
+                   if (txt(ind:ind) == delimiterNormChar .OR. txt(ind:ind) == delimiterOrChar) then
+                       statementText = txt(startInd:ind - 1)
+                   else 
+                       statementText = txt(startInd:ind)
+                   end if
+
+                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, TRIGGER_MODE) 
+                   if (errorText == "") then
+                       !call statement2Trigger(statementStruct, tempTrigger, OR) 
+                       call tempTriggerGroup%addNewTrigger(tempTrigger)
+
+                       if (allocated(tempTrigger%paramList)) then
+                           deallocate(tempTrigger%paramList, stat = rc) 
+                           if (rc /= 0) call displayDebug("Failed to deallocate tempTrigger!") 
+                       end if     
+                   end if  
+
+                   deallocate(statementText, stat = rc) 
+                   do ind2 = 1, NUMBER_OF_STATEMENTPARAMS, 1
+                      if (allocated(statementStruct%params(ind2)%str)) then  
+                          deallocate(statementStruct%params(ind2)%str, stat = rc) 
+                          if (rc /= 0) call displayDebug("Failed to deallocate statementStruct's param!") 
+                      end if  
+                   end do  
+
+               else 
+                   call buildError(errorText, groupNum, actionNum, 0, "parenthesesNumberError", paramsCloseChar // " " // paramsCloseChar)
+               end if  
+
+               startInd = ind + 1 
+ 
+            end do
+        end do        
+
+    end subroutine
+
+    subroutine processActions(txt, errorText, validate, groupNum, tempActionGroup, afterTriggerAction)
+        logical                                  :: validate
+        character(:), allocatable, intent(in)    :: txt
+        character(:), allocatable, intent(inout) :: errorText
+        type(actionGroup), intent(inout)         :: tempActionGroup
+        type(action)                             :: tempAction
+        integer(2), intent(in)                   :: groupNum 
+
+        integer(2)                               :: actionNum, bracketLevel, countOpen, countClose  
+        integer(8)                               :: ind, startInd
+        integer(1)                               :: rc, ind2
+        character(:), allocatable                :: statementText
+        type(stStruct)                           :: statementStruct
+        logical                                  :: afterTriggerAction
+
+        actionNum = 0
+        startInd  = 1    
+        
+        do
+            if (startInd >= len_trim(txt)) exit
+            countOpen     = 0
+            countClose    = 0
+            statementText = ""
+
+            do ind = startInd, len_trim(txt), 1
+               if (txt(ind:ind) == paramsOpenChar .OR. txt(ind:ind) == paramsCloseChar) then      
+                   if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) &  
+                       call changeBL(txt, bracketLevel, ind) 
+
+                   if (txt(ind:ind) == paramsOpenChar  .AND. bracketLevel == 1) countOpen  = countOpen  + 1 
+                   if (txt(ind:ind) == paramsCloseChar .AND. bracketLevel  < 1) countClose = countClose + 1 
+                  
+               end if 
+
+               if (bracketLevel /= 0) cycle
+
+               if (ind < len_trim(txt)) then 
+                   if (txt(ind:ind) /= delimiterNormChar) cycle      
+                   if (escaped(txt, ind, delimiterNormChar , delimiterNormChar)) cycle
+               end if 
+
+               actionNum = actionNum + 1 
+
+               if (countOpen == countClose .AND. countClose < 2) then 
+                   if (txt(ind:ind) == delimiterNormChar) then
+                       statementText = txt(startInd:ind - 1)
+                   else 
+                       statementText = txt(startInd:ind)
+                   end if
+
+                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, ACTION_MODE) 
+                   if (errorText == "") then
+                       !call statement2Trigger(statementStruct, tempTrigger, OR) 
+                       call tempActionGroup%addNewAction(tempAction)
+
+                       if (allocated(tempAction%paramList)) then
+                           deallocate(tempAction%paramList, stat = rc) 
+                           if (rc /= 0) call displayDebug("Failed to deallocate tempAction!") 
+                       end if     
+
+                   end if  
+
+                   deallocate(statementText, stat = rc) 
+                   do ind2 = 1, NUMBER_OF_STATEMENTPARAMS, 1
+                      if (allocated(statementStruct%params(ind2)%str)) then  
+                          deallocate(statementStruct%params(ind2)%str, stat = rc) 
+                          if (rc /= 0) call displayDebug("Failed to deallocate statementStruct's param!") 
+                      end if  
+                   end do  
+
+               else 
+                   call buildError(errorText, groupNum, actionNum, 0, "parenthesesNumberError", paramsCloseChar // " " // paramsCloseChar)
+               end if  
+
+               startInd = ind + 1 
+ 
+            end do
+        end do        
+
+    end subroutine
+
+
+    subroutine fetchStatement(statementText, statementStruct, errorText, groupNum, actionNum, at)
+        character(*)                             :: statementText
+        type(stStruct), intent(out)              :: statementStruct
+        integer(8)                               :: ind, openP, closeP, starting, ending
+        integer(8), &
+        dimension(NUMBER_OF_STATEMENTPARAMS)     :: commas
+        character(:), allocatable, intent(inout) :: errorText      
+        integer(1)                               :: commaNum
+        integer(2)                               :: actionNum, groupNum
+        integer(1)                               :: at
+
+        statementStruct%command = ""
+
+        do ind = 1, NUMBER_OF_STATEMENTPARAMS, 1
+           statementStruct%params(ind)%str = "" 
+        end do
+
+        openP    = 0
+        closeP   = 0
+        commas   = 0
+        commaNum = 0
+
+        do ind = 1, len_trim(statementText), 1
+           if (openP == 0 .AND. statementText(ind:ind) == paramsOpenChar) then
+               if (escaped(statementText, ind, paramsOpenChar, paramsOpenChar) .EQV. .FALSE.) then  
+                   openP = ind  
+                   cycle
+               end if
+           end if
+   
+           if (statementText(ind:ind) == paramsCloseChar) then
+               if (escaped(statementText, ind, paramsCloseChar, paramsCloseChar) .EQV. .FALSE.) then  
+                   closeP = ind 
+                   cycle
+               end if   
+           end if 
+    
+           if (openP > 0 .AND. statementText(ind:ind) == delimiterNormChar) then
+              if (escaped(statementText, ind, delimiterNormChar, delimiterNormChar) .EQV. .FALSE.) then  
+                  commaNum = commaNum + 1 
+                
+                  if (commaNum >= NUMBER_OF_STATEMENTPARAMS) then
+                      call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
+                  else  
+                      commas(commaNum) = ind     
+                  end if  
+              end if  
+           end if  
+        end do
+
+        if (openP /= 0) then
+            statementStruct%command = trim(adjustl(statementText(1:openP - 1)))
+
+            do ind = 1, NUMBER_OF_STATEMENTPARAMS, 1
+               if      (ind == 1) then
+                        starting = openP           + 1
+                        if (commas(ind) == 0) then
+                            ending = closeP        - 1       
+                        else
+                            ending = commas(ind)   - 1
+                        end if
+               else if (ind == NUMBER_OF_STATEMENTPARAMS) then
+                        starting = commas(ind - 1) + 1
+                        ending   = closeP          - 1
+
+               else  
+                        starting = commas(ind - 1) + 1
+
+                        if (commas(ind) == 0) then
+                            ending = closeP        - 1       
+                        else
+                            ending = commas(ind)   - 1
+                        end if
+               end if
+  
+               if (starting == 1) exit 
+
+               statementStruct%params(ind)%str = trim(adjustl(statementText(starting:ending))) 
+               if (statementStruct%params(ind)%str == "T" .OR. statementStruct%params(ind)%str == "True"  .OR. statementStruct%params(ind)%str == "TRUE" ) statementStruct%params(ind)%str = "1" 
+               if (statementStruct%params(ind)%str == "F" .OR. statementStruct%params(ind)%str == "False" .OR. statementStruct%params(ind)%str == "FALSE") statementStruct%params(ind)%str = "0" 
+
+            end do
+
+        else     
+            statementStruct%command = trim(adjustl(statementText))
+        end if
+
+        call checkStatement(statementStruct, errorText, groupNum, actionNum, at)
+
+    end subroutine
+
+    subroutine checkStatement(statementStruct, errorText, groupNum, actionNum, at)
+        type(stStruct), intent(inout)            :: statementStruct
+        integer(2)                               :: ind
+        character(:), allocatable, intent(inout) :: errorText      
+        integer(2)                               :: actionNum, groupNum
+        integer(1)                               :: at, num, c    
+
+        do ind = 1, size(commandList), 1 
+           if (commandList(ind)%name == statementStruct%command) then
+               if (commandList(ind)%allowedMode /= at) then 
+                   if (at == TRIGGER_MODE) then
+                       call buildError(errorText, groupNum, actionNum, 0, "CommandNotAllowedForTriggers", statementStruct%command)
+                   else
+                       call buildError(errorText, groupNum, actionNum, 0, "CommandNotAllowedForActions", statementStruct%command)
+                   end if  
+
+                   c = 0 
+
+                   do num = 1, NUMBER_OF_STATEMENTPARAMS, 1 
+                      if (statementStruct%params(num)%str /= "") c = c + 1  
+                   end do 
+
+                   if      (size(commandList(ind)%paramTypes) > c) then
+                      call buildError(errorText, groupNum, actionNum, 0, "notEnoughParams", delimiterNormChar)
+                   else if (size(commandList(ind)%paramTypes) < c) then
+                      call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
+                   else
+                       do num = 1, c, 1 
+                          call checkParam(statementStruct%params(num)%str,    &
+                                          commandList(ind)%paramTypes(num),   &
+                                          commandList(ind)%paramDetails(num), &
+                                          errorText, groupNum, actionNum, num)  
+                       end do 
+                   end if 
+
+               end if 
+
+               return
+           end if 
+        end do
+
+        call buildError(errorText, groupNum, actionNum, 0, "commandNotFound", statementStruct%command)
+
+    end subroutine
+
+    subroutine checkParam(paramStr, paramType, paramDetail, errorText, groupNum, actionNum, paramNum)
+        character(*)                                       :: paramStr
+        integer(1)                                         :: paramType, paramDetail, rc
+        character(:), allocatable, intent(inout)           :: errorText      
+        integer(2)                                         :: actionNum, groupNum, paramNum, intDummy
+        character(NAME_MAX_LEN), dimension(:), allocatable :: list        
+        integer                                            :: ind
+        logical                                            :: found
+
+        select case(paramType)
+        case(VAR_INT)    
+
+             if (isNum(paramStr, .FALSE.) .EQV. .FALSE.) then   
+                 call buildError(errorText, groupNum, actionNum, paramNum, "paramNotNumeric", paramStr)
+                 return
+             end if   
+
+             select case(paramDetail)   
+             case(TYPE_BOOL)   
+                  intDummy = strToNum(paramStr)  
+                  if (intDummy /= 0 .AND. intDummy /= 1) then  
+                      call buildError(errorText, groupNum, actionNum, paramNum, "paramNotBool", paramStr)
+                      return
+                  end if  
+             !case default           
+
+             end select
+        case default
+             select case(paramDetail) 
+             case(TYPE_ACTION)
+                  call collectNames(list, TYPE_ACTION        , .FALSE.)
+             case(TYPE_PLAYER_MAP)
+                  call collectNames(list, TYPE_PLAYER_MAP    , .TRUE. )
+             case(TYPE_PLAYER_SPAWNER)
+                  call collectNames(list, TYPE_PLAYER_SPAWNER, .FALSE.)
+             case(TYPE_FOLLOWER_MAP)
+                  call collectNames(list, TYPE_FOLLOWER_MAP  , .TRUE. )
+             end select
+
+             found = .FALSE.
+
+             do ind = 1, size(list), 1
+                if (paramStr == list(ind)) then
+                    found = .TRUE.
+                    exit
+                end if    
+             end do
+
+             if (found .EQV..FALSE.) then
+                 call buildError(errorText, groupNum, actionNum, paramNum, "paramNotSuitable", paramStr)
+             end if
+
+             if (allocated(list)) then
+               deallocate(list, stat = rc)   
+                 if (rc /= 0) call displayDebug("Failed to deallocate list of collected names!")
+             end if
+
+        end select
+
+    end subroutine 
+
+    subroutine collectNames(list, typ, new)
+        integer(1)                                         :: rc, typ
+        character(NAME_MAX_LEN), dimension(:), allocatable :: list
+        logical                                            :: new
+        
+        if (allocated(list)) then
+          deallocate(list, stat = rc)   
+            if (rc /= 0) call displayDebug("Failed to deallocate list of collected names!")
+        end if 
+
+        if (new) then
+            call getGameObjNamesByType(list, typ)
+        else
+            select case(typ)
+            case(TYPE_ACTION)
+                 call getAllActionNames(list)   
+            case default
+                 call getSpritePozNamesByType(list, typ)
+            end select
+
+        end if    
+
+    end subroutine
+
+    subroutine getAllActionNames(list)
+        integer(1)                                         :: rc
+        character(NAME_MAX_LEN), dimension(:), allocatable :: list
+        integer(4)                                         :: num
+
+        if (allocated(list)) then
+          deallocate(list, stat = rc)   
+            if (rc /= 0) call displayDebug("Failed to deallocate list of collected names of Names!")
+        end if 
+
+        allocate(list(size(actions)), stat = rc)   
+        if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Names!")  
+
+        do num = 1 , size(actions), 1
+           list(num) = actions(num)%name  
+        end do
+    end subroutine 
+
+    function strToNum(c) result(r)
+        character(*)            :: c
+        integer(2)              :: r
+
+        read(c, *) r
+
+    end function
+
+    subroutine removeNewlines(txt)
+        implicit none
+        character(:), allocatable, intent(inout) :: txt
+        integer :: i, kept
+    
+        if (.not. allocated(txt)) return
+    
+        kept = 0
+        do i = 1, len(txt)
+            select case (txt(i:i))
+            case (achar(10), achar(13))
+                cycle
+            end select
+    
+            kept = kept + 1
+            txt(kept:kept) = txt(i:i)
+        end do
+    
+        txt = txt(:kept)
+    end subroutine
+
+    subroutine processGroupA(txt, errorText, validate, groupNum)
+        logical                                  :: validate
+        character(:), allocatable, intent(in)    :: txt
+        character(:), allocatable, intent(inout) :: errorText
+        type(actionGroup)                        :: tempActionGroup
+        integer(2), intent(in)                   :: groupNum 
+        integer(8)                               :: ind, startInd, bracketLevel 
+
+        tempActionGroup%name       = ""
+        tempActionGroup%nextACtion = ""
+      
+        call processActions(txt(1:len(txt) - 1), errorText, validate, groupNum, tempActionGroup, .FALSE.)
+
+        if (errorText == "" .AND. (validate .EQV. .FALSE.)) call addNewActionGroup(tempActionGroup)
+
+        call tempActionGroup%dropActionList()
+
+    end subroutine
+
+    subroutine buildError(errorText, groupNum, actionNum, paramNum, key, extra)
+        character(:), allocatable, intent(inout) :: errorText
+        integer(2), intent(in)                   :: groupNum, actionNum
+        integer(1)                               :: paramNum
         character(:), allocatable                :: eText
         character(*)                             :: extra, key
-        character(4)                             :: groupSrt, actionSrt
+        character(4)                             :: groupSrt, actionSrt, paramSrt
         
         eText = trim(getWordInCurrentLang(key))
 
-        write(groupSrt, "(I4.4)") groupNum
-
-        eText = trim(eText) // ": " // groupSrt 
+        if (groupNum > 0) then
+            write(groupSrt, "(I4.4)") groupNum
+            eText = trim(eText) // ": " // groupSrt 
+        else
+            eText = trim(eText) // ": " 
+        end if
 
         if (actionNum > 0) then
             write(actionSrt, "(I4.4)") actionNum
-            eText = trim(eText) // "|" // actionSrt
+            eText = trim(eText) // " | " // actionSrt
         end if
 
-        if (extra /= "") eText = trim(eText) // "|" // extra
+        if (paramNum > 0) then
+            write(actionSrt, "(I1.1)") paramNum 
+            eText = trim(eText) // " | " // paramSrt
+        end if
+
+        if (extra /= "") eText = trim(eText) // " | " // extra
 
         if (errorText == "") then
             errorText = trim(eText)
@@ -648,23 +1140,6 @@ MODULE TriggerAction
 
     end subroutine
 
-    subroutine processGroupA(txt, errorText, validate, groupNum)
-        logical                                  :: validate
-        character(:), allocatable, intent(in)    :: txt
-        character(:), allocatable, intent(inout) :: errorText
-        type(actionGroup)                        :: tempActionGroup
-        integer(2), intent(in)                   :: groupNum 
-        integer(2)                               :: statementNum 
-        integer(8)                               :: ind, startInd, bracketLevel 
-
-        statementNum = 0
-
-        tempActionGroup%name       = ""
-        tempActionGroup%nextACtion = ""
-
-    end subroutine
-
-
     subroutine loadSyntax()
         integer(2), dimension(:), allocatable           :: bytes
         character(:), allocatable                       :: c
@@ -673,7 +1148,8 @@ MODULE TriggerAction
 
         character(NAME_MAX_LEN)                         :: name
         integer(1)                                      :: flags, whereToUse
-        character(NAME_MAX_LEN), dimension(5)           :: paramStr
+        character(NAME_MAX_LEN), &
+                   dimension(NUMBER_OF_STATEMENTPARAMS) :: paramStr
         logical                                         :: header
 
         call loadBinary("syntax.xxs", bytes, L, .TRUE.)

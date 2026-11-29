@@ -1219,7 +1219,7 @@ MODULE ImageFactory
             if (fname(dotPoz - 3 : dotPoz - 1) == "000") then
                 n = fname(slashPoz + 1:dotPoz - 4)
             else
-                if (verify(fname(dotPoz - 3 : dotPoz - 1), '0123456789') == 0) cycle
+                if (isNum(fname(dotPoz - 3 : dotPoz - 1), .FALSE.)) cycle
 
                 n = fname(slashPoz + 1:dotPoz - 1)
             end if
