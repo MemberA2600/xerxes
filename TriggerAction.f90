@@ -312,11 +312,16 @@ MODULE TriggerAction
        CALL WDialogLoad(IDD_Triggers) 
 
 88996  call SetTheFieldNames() 
+       call WDialogPutString(IDF_Code, "")    
 
        if (actionOrTrigger == TRIGGER_MODE) then  
-           call WDialogPutString(IDF_Code, triggerText) 
+           if (allocated(triggerText)) then     
+               call WDialogPutString(IDF_Code, triggerText)    
+           end if 
        else 
-           call WDialogPutString(IDF_Code, actionText) 
+           if (allocated(actionText)) then 
+               call WDialogPutString(IDF_Code, actionText) 
+           end if 
        end if
 
        do
@@ -428,17 +433,19 @@ MODULE TriggerAction
     end subroutine
     
     subroutine exportText()
-        character(MAX_PATH_LEN) :: fname
+        character(MAX_PATH_LEN)   :: fname
         character(:), allocatable :: text
-        integer :: unit, rc, closeRc, L
+        integer                   :: unit, rc, closeRc, L
     
         fname = FileDialog("", .TRUE., "txt ")
         if (fname == "") return
        
-        if (L > 0) call WDialogGetStringA(IDF_Code, text)
+        call WDialogGetStringA(IDF_Code, text)
+        L = len(text)
     
         open(newunit=unit, file=fname, status='replace', action='write', &
              access='stream', form='unformatted', iostat=rc)
+
         if (rc /= 0) then
             call displayDebug("Failed to open text file for export!")
             return
@@ -613,18 +620,18 @@ MODULE TriggerAction
         closeTriggerPos            = 0
 
         do ind = 1, len_trim(txt), 1
-           if (txt(ind:ind) == closeTriggerChar) then 
-               if (escaped(txt, ind, paramsOpenChar, paramsCloseChar)) cycle  
-               call changeBL(txt, bracketLevel, ind)
-    
-               if (bracketLevel /= 0) cycle
+           if (txt(ind:ind) == paramsOpenChar .OR. txt(ind:ind) == paramsCloseChar) then   
+               if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) call changeBL(txt, bracketLevel, ind)
+           end if 
 
+           if (bracketLevel /= 0) cycle
+
+           if (txt(ind:ind) == closeTriggerChar) then    
                if (escaped(txt, ind, closeTriggerChar, closeTriggerChar)) cycle 
 
                countTriggerCloser = countTriggerCloser + 1     
                if (countTriggerCloser > 1) exit     
                closeTriggerPos = ind 
-
            end if     
         end do     
 
@@ -663,23 +670,24 @@ MODULE TriggerAction
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
 
-        actionNum = 0
-        startInd  = 1    
-        
+        actionNum    = 0
+        startInd     = 1    
+
         do
             if (startInd >= len_trim(txt)) exit
             countOpen     = 0
             countClose    = 0
             statementText = ""
+            bracketLevel  = 0
 
             do ind = startInd, len_trim(txt), 1
                if (txt(ind:ind) == paramsOpenChar .OR. txt(ind:ind) == paramsCloseChar) then      
-                   if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) &  
+                   if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) then  
                        call changeBL(txt, bracketLevel, ind) 
 
-                   if (txt(ind:ind) == paramsOpenChar  .AND. bracketLevel == 1) countOpen  = countOpen  + 1 
-                   if (txt(ind:ind) == paramsCloseChar .AND. bracketLevel  < 1) countClose = countClose + 1 
-                  
+                       if (txt(ind:ind) == paramsOpenChar  .AND. bracketLevel == 1) countOpen  = countOpen  + 1 
+                       if (txt(ind:ind) == paramsCloseChar .AND. bracketLevel  < 1) countClose = countClose + 1 
+                   end if
                end if 
 
                OR = .FALSE. 
@@ -734,7 +742,7 @@ MODULE TriggerAction
 
     subroutine processActions(txt, errorText, validate, groupNum, tempActionGroup, afterTriggerAction)
         logical                                  :: validate
-        character(:), allocatable, intent(in)    :: txt
+        character(*)                             :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(actionGroup), intent(inout)         :: tempActionGroup
         type(action)                             :: tempAction
@@ -747,23 +755,24 @@ MODULE TriggerAction
         type(stStruct)                           :: statementStruct
         logical                                  :: afterTriggerAction
 
-        actionNum = 0
-        startInd  = 1    
-        
+        actionNum    = 0
+        startInd     = 1    
+
         do
             if (startInd >= len_trim(txt)) exit
             countOpen     = 0
             countClose    = 0
             statementText = ""
+            bracketLevel  = 0
 
             do ind = startInd, len_trim(txt), 1
                if (txt(ind:ind) == paramsOpenChar .OR. txt(ind:ind) == paramsCloseChar) then      
-                   if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) &  
+                   if (escaped(txt, ind, paramsOpenChar, paramsCloseChar) .EQV. .FALSE.) then  
                        call changeBL(txt, bracketLevel, ind) 
 
-                   if (txt(ind:ind) == paramsOpenChar  .AND. bracketLevel == 1) countOpen  = countOpen  + 1 
-                   if (txt(ind:ind) == paramsCloseChar .AND. bracketLevel  < 1) countClose = countClose + 1 
-                  
+                       if (txt(ind:ind) == paramsOpenChar  .AND. bracketLevel == 1) countOpen  = countOpen  + 1 
+                       if (txt(ind:ind) == paramsCloseChar .AND. bracketLevel  < 1) countClose = countClose + 1 
+                   end if
                end if 
 
                if (bracketLevel /= 0) cycle
@@ -865,7 +874,7 @@ MODULE TriggerAction
         end do
 
         if (openP /= 0) then
-            statementStruct%command = trim(adjustl(statementText(1:openP - 1)))
+            statementStruct%command = trim(adjustl(removeEscapes(statementText(1:openP - 1))))
 
             do ind = 1, NUMBER_OF_STATEMENTPARAMS, 1
                if      (ind == 1) then
@@ -891,7 +900,7 @@ MODULE TriggerAction
   
                if (starting == 1) exit 
 
-               statementStruct%params(ind)%str = trim(adjustl(statementText(starting:ending))) 
+               statementStruct%params(ind)%str = trim(adjustl(removeEscapes(statementText(starting:ending)))) 
                if (statementStruct%params(ind)%str == "T" .OR. statementStruct%params(ind)%str == "True"  .OR. statementStruct%params(ind)%str == "TRUE" ) statementStruct%params(ind)%str = "1" 
                if (statementStruct%params(ind)%str == "F" .OR. statementStruct%params(ind)%str == "False" .OR. statementStruct%params(ind)%str == "FALSE") statementStruct%params(ind)%str = "0" 
 
@@ -904,6 +913,32 @@ MODULE TriggerAction
         call checkStatement(statementStruct, errorText, groupNum, actionNum, at)
 
     end subroutine
+
+    function removeEscapes(txt) result(r)
+        character(*), intent(in)  :: txt
+        character(:), allocatable :: r
+        character(len(txt))       :: buffer
+        character(*), parameter   :: escapable = commentChar // closeTriggerChar // &
+            closeActionChar // delimiterNormChar // delimiterOrChar // &
+            paramsOpenChar // paramsCloseChar
+        integer(1)                :: ind, outPos, textLen
+    
+        textLen = len(txt)
+        ind = 1
+        outPos = 0
+    
+        do while (ind <= textLen)
+            if (txt(ind:ind) == escapeChar .and. ind < textLen) then
+                if (scan(escapable, txt(ind+1:ind+1)) /= 0) ind = ind + 1
+            end if
+    
+            outPos = outPos + 1
+            buffer(outPos:outPos) = txt(ind:ind)
+            ind = ind + 1
+        end do
+    
+        r = buffer(:outPos)
+    end function
 
     subroutine checkStatement(statementStruct, errorText, groupNum, actionNum, at)
         type(stStruct), intent(inout)            :: statementStruct
@@ -920,24 +955,28 @@ MODULE TriggerAction
                    else
                        call buildError(errorText, groupNum, actionNum, 0, "CommandNotAllowedForActions", statementStruct%command)
                    end if  
-
+               else 
                    c = 0 
-
+                    
                    do num = 1, NUMBER_OF_STATEMENTPARAMS, 1 
                       if (statementStruct%params(num)%str /= "") c = c + 1  
                    end do 
-
-                   if      (size(commandList(ind)%paramTypes) > c) then
-                      call buildError(errorText, groupNum, actionNum, 0, "notEnoughParams", delimiterNormChar)
-                   else if (size(commandList(ind)%paramTypes) < c) then
-                      call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
-                   else
-                       do num = 1, c, 1 
-                          call checkParam(statementStruct%params(num)%str,    &
-                                          commandList(ind)%paramTypes(num),   &
-                                          commandList(ind)%paramDetails(num), &
-                                          errorText, groupNum, actionNum, num)  
-                       end do 
+                    
+                   if (allocated(commandList(ind)%paramTypes)) then 
+                       if      (size(commandList(ind)%paramTypes) > c) then
+                          call buildError(errorText, groupNum, actionNum, 0, "notEnoughParams", delimiterNormChar)
+                       else if (size(commandList(ind)%paramTypes) < c) then
+                          call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
+                       else
+                           do num = 1, c, 1 
+                              call checkParam(statementStruct%params(num)%str,    &
+                                              commandList(ind)%paramTypes(num),   &
+                                              commandList(ind)%paramDetails(num), &
+                                              errorText, groupNum, actionNum, num)  
+                           end do 
+                       end if 
+                   else 
+                       if (c > 0) call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
                    end if 
 
                end if 
@@ -952,12 +991,12 @@ MODULE TriggerAction
 
     subroutine checkParam(paramStr, paramType, paramDetail, errorText, groupNum, actionNum, paramNum)
         character(*)                                       :: paramStr
-        integer(1)                                         :: paramType, paramDetail, rc
+        integer(1)                                         :: paramType, paramDetail, rc, paramNum
         character(:), allocatable, intent(inout)           :: errorText      
-        integer(2)                                         :: actionNum, groupNum, paramNum, intDummy
+        integer(2)                                         :: actionNum, groupNum, intDummy
         character(NAME_MAX_LEN), dimension(:), allocatable :: list        
         integer                                            :: ind
-        logical                                            :: found
+        logical                                            :: found, skip
 
         select case(paramType)
         case(VAR_INT)    
@@ -978,6 +1017,8 @@ MODULE TriggerAction
 
              end select
         case default
+             skip = .FALSE.   
+
              select case(paramDetail) 
              case(TYPE_ACTION)
                   call collectNames(list, TYPE_ACTION        , .FALSE.)
@@ -987,20 +1028,26 @@ MODULE TriggerAction
                   call collectNames(list, TYPE_PLAYER_SPAWNER, .FALSE.)
              case(TYPE_FOLLOWER_MAP)
                   call collectNames(list, TYPE_FOLLOWER_MAP  , .TRUE. )
+             case default
+                  skip = .TRUE.  
              end select
 
-             found = .FALSE.
-
-             do ind = 1, size(list), 1
-                if (paramStr == list(ind)) then
-                    found = .TRUE.
-                    exit
-                end if    
-             end do
-
-             if (found .EQV..FALSE.) then
-                 call buildError(errorText, groupNum, actionNum, paramNum, "paramNotSuitable", paramStr)
-             end if
+             if (skip .EQV. .FALSE.) then
+                 found = .FALSE.
+    
+                 if (allocated(list)) then
+                     do ind = 1, size(list), 1
+                        if (paramStr == list(ind)) then
+                            found = .TRUE.
+                            exit
+                        end if    
+                     end do
+                 end if
+   
+                 if (found .EQV..FALSE.) then
+                     call buildError(errorText, groupNum, actionNum, paramNum, "paramNotSuitable", paramStr)
+                 end if
+             end if   
 
              if (allocated(list)) then
                deallocate(list, stat = rc)   
@@ -1045,19 +1092,25 @@ MODULE TriggerAction
             if (rc /= 0) call displayDebug("Failed to deallocate list of collected names of Names!")
         end if 
 
-        allocate(list(size(actions)), stat = rc)   
-        if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Names!")  
-
-        do num = 1 , size(actions), 1
-           list(num) = actions(num)%name  
-        end do
+        if (allocated(actions)) then
+            allocate(list(size(actions)), stat = rc)   
+            if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Names!")  
+    
+            do num = 1 , size(actions), 1
+               list(num) = actions(num)%name  
+            end do
+        end if
+            
     end subroutine 
 
     function strToNum(c) result(r)
         character(*)            :: c
         integer(2)              :: r
+        integer(1)              :: rc
 
-        read(c, *) r
+        read(c, *, iostat = rc) r
+
+        if (rc /= 0) call displayDebug("Failed to convert string to 16bits number!")
 
     end function
 
