@@ -18,7 +18,7 @@ MODULE TriggerAction
     public                          :: triggerGroup, actionGroup, trigger, action, &
                                        removeTriggersAndActions, triggers, actions, &
                                        triggerActionWindow, triggerActionLoop, var, loadSyntax, &
-                                       actionText, triggerText, strToNum     
+                                       actionText, triggerText, strToNum, compile 
 
     character(:), allocatable, target          :: actionText, triggerText
 
@@ -703,15 +703,15 @@ MODULE TriggerAction
                         if (allocated(tempTriggerGroup%actions)) then
                             deallocate(tempTriggerGroup%actions, stat = RC)
                             if ( rc /= 0 ) call displayDebug("Failed to deallocate tempTriggerGroup Actions!")
-                            
-                            allocate(tempTriggerGroup%actions(size(tempActionGroup%actionList)), stat = RC)
-                            if ( rc /= 0 ) call displayDebug("Failed to allocate tempTriggerGroup Actions!")
+                        end if    
 
-                            do ind = 1, size(tempActionGroup%actionList), 1
-                               tempTriggerGroup%actions(ind) = tempActionGroup%actionList(ind)%paramList(1)%getAsChar() 
-                            end do
+                        allocate(tempTriggerGroup%actions(size(tempActionGroup%actionList)), stat = RC)
 
-                        end if
+                        if ( rc /= 0 ) call displayDebug("Failed to allocate tempTriggerGroup Actions!")
+
+                        do ind = 1, size(tempActionGroup%actionList), 1
+                            tempTriggerGroup%actions(ind) = tempActionGroup%actionList(ind)%paramList(1)%getAsChar() 
+                        end do
                     end if
                 end if
             end if

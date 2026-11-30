@@ -246,7 +246,7 @@
                     editMode        = .FALSE.
                     mapEditorActive = .FALSE.
                     
-                    call loadMapByNameAndRunIt("Terrain")
+                    call loadMapByNameAndRunIt(firstMap)
 
               CASE (ID_ENGLISH:ID_DEUTSCH)
                     call setLang(MESSAGE%VALUE1 - ID_ENGLISH) 

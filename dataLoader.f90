@@ -14,7 +14,7 @@ MODULE dataLoader
       PUBLIC :: loadbinary, read4CharFromBin, readIntFromBin, copyBytes, copyBytesHalf, &
                 writeChars2Bin, writeBytes2Bin, writeBin2File, bin2Char, WriteInt8ToData, &
                 ReadInt8FromData, read2CharFromBin, WriteInt2ToData, ReadInt2FromData, &
-                WriteInt4ToData, ReadInt4FromData, getName, putName
+                WriteInt4ToData, ReadInt4FromData, getName, putName, readLongText
 
       CONTAINS
       
@@ -108,15 +108,15 @@ MODULE dataLoader
              iostat=ios)
     
         if (ios /= 0) then
-            call displayDebug("Failed to open binary file for read!") 
+            call displayDebug("Failed to open binary file for read: " // filename) 
             return
         end if
     
         read(unit, iostat = ios) d
-        if (ios /= 0) call displayDebug("Failed to read binary file!")      
+        if (ios /= 0) call displayDebug("Failed to read binary file: " // filename)      
     
         close(unit, iostat =ios)
-        if (ios /= 0) call displayDebug("Failed to close binary file for read!")      
+        if (ios /= 0) call displayDebug("Failed to close binary file for read:" // filename)      
 
         if (uncompress .EQV. .TRUE.) then
             call gzip_uncompress(d, d3, stat)
@@ -344,6 +344,27 @@ MODULE dataLoader
          end if
 
       end subroutine  
+
+      function readLongText(d, siz, offset) result(r)  
+          integer(2), allocatable                 :: d(:)
+          integer(8)                              :: siz, offset
+          character(:), allocatable               :: r  
+          integer(1)                              :: rc
+          integer(8)                              :: ind     
+
+          allocate(character(len=siz) :: r, stat = rc) 
+          if (rc /= 0) call displayDebug("Failed to allocate string to return!")
+
+          r(:) = ' '
+    
+          do ind = 1_8, min(siz, size(d, kind=8) - offset + 1_8)
+             r(ind:ind) = achar(d(offset + ind - 1_8))
+          end do
+
+          offset = offset + siz
+          if (offset > size(d)) offset = size(d)
+
+      end function    
 
       subroutine WriteInt8ToData(d, offset, v)
         

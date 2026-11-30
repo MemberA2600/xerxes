@@ -519,6 +519,7 @@ MODULE GameMap
         integer(4)                     :: camXDiff, camYDiff, camXAdd, camYAdd
        
         if (WinfoDialog(CurrentDialog) == 0) then
+            call runTriggers(.FALSE.)
             call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
 
             call standIdleChange()
@@ -575,93 +576,161 @@ MODULE GameMap
         end if
     end subroutine
 
-    subroutine followersFollow()
-        integer(1)                :: ind
-        type(SpritePoz), pointer  :: follower
-        integer(4)                :: destX, destY
-        integer(2)                :: pixelAdd1, pixelAdd2, pixelAdd  
-        character(2)              :: dir, prevDir
-        character(NAME_MAX_LEN)   :: spriteBaseName, currentSpriteBaseName, n 
-
-        pixelAdd1 = 0
-        pixelAdd2 = 0
-
-        do ind = 1, size(followers), 1
-           if (followers(ind) == "") cycle 
-           call addPointerByName(follower, LAYER_PLAYGROUND, followers(ind))             
- 
-           pixelAdd = getSpeed() / 7
-
-           dir            = ""
-           spriteBaseName = ""            
-
-           destX          = playersteps(ind * FOLLOWER_STEP, 1) 
-           destY          = playersteps(ind * FOLLOWER_STEP, 2) 
-
-           !call displayDebugNumTxt("I: ", ind) 
-           !call displayDebugNumTxt("X: ", destX) 
-           !call displayDebugNumTxt("Y: ", destY) 
-
-           n = layerBlocks(follower%bufferNum)%spriteList(follower%ind)%imageF%name
+    subroutine runTriggers(mapStarted)
+        logical, intent(in) :: mapStarted
+        logical             :: passed
+        integer(8)          :: ind, ind2, startIndex, endIndex, triggerCount
     
-           if      (stringHas(n, "Stand")) then 
-                    currentSpriteBaseName = "stand" 
-           else if (stringHas(n, "Wind") ) then 
-                     currentSpriteBaseName = "wind" 
-           else                               
-                     currentSpriteBaseName = "walk" 
-           end if
+        if ((.not. allocated(triggers))  .OR. &
+            (.not. allocated(actions ))) return
 
-           if (destX /= -1 .AND. (destX /= follower%x .OR. destY /= follower%y)) then
-               if      (destY > follower%y) then 
-                        dir = "S"
-                        pixelAdd2 =   pixelAdd
-               else if (destY < follower%y) then 
-                        dir = "N"
-                        pixelAdd2 = - pixelAdd
-               end if 
+        triggerGroups: &
+        do ind = 1, size(triggers)
 
-               if      (destX > follower%x) then 
-                        dir = trim(dir) // "E" 
-                        pixelAdd1 =   pixelAdd
-               else if (destX < follower%x) then 
-                        dir = trim(dir) // "W" 
-                        pixelAdd1 = - pixelAdd
-               end if 
+            if (allocated(triggers(ind)%triggerList) .EQV. .FALSE.) cycle triggerGroups
+            if (allocated(triggers(ind)%actions)     .EQV. .FALSE.) cycle triggerGroups
 
-           end if 
-
-           if (len_trim(dir) == 2) then 
-               pixelAdd1 = pixelAdd1 * 3 / 4
-               pixelAdd2 = pixelAdd2 * 3 / 4
-           end if 
-
-
-           call follower%changeXY(pixelAdd1, pixelAdd2) 
+            triggerCount = size(triggers(ind)%triggerList, kind=8)
+            if (triggerCount == 0) cycle triggerGroups
     
-           if (dir /= "") then
-               spriteBaseName     = "walk"  
-           else
-               if (currentMap%wind) then
-                   spriteBaseName = "wind"
-               else
-                   spriteBaseName = "stand"    
-               end if
-           end if
-
-           prevDir            = getDirFromName(n) 
-           if (dir == "") dir = prevDir
+            startIndex = 1
+            do while (startIndex <= triggerCount)
+                endIndex = startIndex
+                do while (endIndex < triggerCount)
+                    if (.not. triggers(ind)%triggerList(endIndex)%OR) exit
+                    endIndex = endIndex + 1
+                end do
     
-           if ((spriteBaseName /= "" .AND. (spriteBaseName /= currentSpriteBaseName) .OR. dir /= prevDir)) then
-               call writeOutDebug(trim(prevDir) // " "  // trim(dir) // " " // spriteBaseName )
-               call follower%changeSprite(follower%objectD%getSprite(trim(spriteBaseName)  // trim(dir)))
-               call follower%idleCounter%timerRestart()
-           end if
-           call reorderPoz(follower%bufferNum)
-           call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)  
+                do ind2 = startIndex, endIndex
+                    if (triggers(ind)%triggerList(ind2)%typ == TRIGGER_TYPE_STARTMAP) then
+                        passed = mapStarted
+                    else
+                        passed = checkTrigger(triggers(ind)%triggerList(ind2))
+                    end if
+                    if (passed) exit
+                end do
+    
+                if (passed .EQV. .FALSE.) cycle triggerGroups
 
+                startIndex = endIndex + 1
+            end do
+    
+            do ind2 = 1, size(triggers(ind)%actions)
+                call runAction(triggers(ind)%actions(ind2))
+            end do
+        end do triggerGroups
+    end subroutine
+
+    function checkTrigger(t) result(r)
+        logical                 :: r 
+        type(trigger)           :: t
+
+        r = .FALSE.
+
+    end function
+
+    subroutine runAction(actionName) 
+        character(*)           :: actionName
+        integer(8)             :: ind, ind2
+
+        do ind     = 1, size(actions), 1
+           if (actionName /= actions(ind)%name) cycle 
+           if (.not. allocated(actions(ind)%actionList)) return
+
+           do ind2 = 1, size(actions(ind)%actionList), 1  
+              select case(actions(ind)%actionList(ind2)%typ)
+              case(ACTION_TYPE_SPAWNPLAYER)
+                   call spawnPlayerAtSpawner(actions(ind)%actionList(ind2)%paramList(2)%getAsChar(), &
+                                             actions(ind)%actionList(ind2)%paramList(1)%getAsChar(), &
+                                             currentMap%typ == MAP_FIGHTING)
+                   lockCameraToPlayer = .TRUE.
+                   cameraFollowUnit   = 0
+
+              case(ACTION_TYPE_ADDFOLLOWER)
+                   call addToFollowers(actions(ind)%actionList(ind2)%paramList(1)%getAsChar())
+              end select
+           end do 
+        
+           return 
         end do
 
+    end subroutine
+
+    subroutine followersFollow()
+        integer                   :: ind
+        type(SpritePoz), pointer  :: follower
+        integer(4)                :: destX, destY, dx, dy, step
+        integer(2)                :: pixelAdd1, pixelAdd2
+        character(2)              :: dir, prevDir
+        character(NAME_MAX_LEN)   :: spriteBaseName, currentSpriteBaseName, n
+    
+        do ind = 1, size(followers)
+            if (followers(ind) == "") cycle
+            call addPointerByName(follower, LAYER_PLAYGROUND, followers(ind))
+    
+            destX = playerSteps(ind * FOLLOWER_STEP, 1)
+            destY = playerSteps(ind * FOLLOWER_STEP, 2)
+    
+            pixelAdd1 = 0
+            pixelAdd2 = 0
+            dir = ""
+    
+            if (destX /= -1) then
+                dx = destX - follower%x
+                dy = destY - follower%y
+                step = getSpeed() / 7
+    
+                if (dx /= 0 .and. dy /= 0 .and. step > 0) then
+                    step = max(1_4, step * 3 / 4)
+                end if
+    
+                pixelAdd1 = int(sign(min(abs(dx), step), dx), kind=2)
+                pixelAdd2 = int(sign(min(abs(dy), step), dy), kind=2)
+            end if
+    
+            if (pixelAdd2 > 0) then
+                dir = "S"
+            else if (pixelAdd2 < 0) then
+                dir = "N"
+            end if
+    
+            if (pixelAdd1 > 0) then
+                dir = trim(dir) // "E"
+            else if (pixelAdd1 < 0) then
+                dir = trim(dir) // "W"
+            end if
+    
+            n = layerBlocks(follower%bufferNum)%spriteList(follower%ind)%imageF%name
+            prevDir = getDirFromName(n)
+    
+            if (stringHas(n, "Stand")) then
+                currentSpriteBaseName = "stand"
+            else if (stringHas(n, "Wind")) then
+                currentSpriteBaseName = "wind"
+            else
+                currentSpriteBaseName = "walk"
+            end if
+    
+            if (dir /= "") then
+                call follower%changeXY(pixelAdd1, pixelAdd2)
+                spriteBaseName = "walk"
+            else
+                dir = prevDir
+                if (currentMap%wind) then
+                    spriteBaseName = "wind"
+                else
+                    spriteBaseName = "stand"
+                end if
+            end if
+    
+            if (spriteBaseName /= currentSpriteBaseName .or. dir /= prevDir) then
+                call follower%changeSprite(follower%objectD%getSprite(trim(spriteBaseName) // trim(dir)))
+                call follower%idleCounter%timerRestart()
+            end if
+    
+            call reorderPoz(follower%bufferNum)
+            call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)
+        end do
     end subroutine
 
     subroutine movePlayerWalking()
@@ -1722,100 +1791,84 @@ MODULE GameMap
 
     end subroutine 
 
-    subroutine addToFollowers(n)
-        character(*)                                       :: n
-        character(NAME_MAX_LEN), dimension(:), allocatable :: temp
-        integer(1)                                         :: rc, num, insertNum        
-        integer(4), dimension(:,:), allocatable            :: tempSteps
-        integer(2)                                         :: num2, startNum
-        type(SpritePoz), pointer                           :: p
-
-        insertNum = 0
-
-        if (size(followers) > 0) then
-            do num = 1, size(followers), 1
-               if (followers(num) == "") then
-                   insertNum = num                                
-                   exit
-               end if  
-            end do
-
-            if (insertNum == 0) then 
-                allocate(temp(size(followers) + 1), stat = rc)
-                if (rc /= 0) call displayDebug("Failed to allocate temp for Followers!")            
-
-                temp(1:size(followers)) = followers
-
-                call move_alloc(temp, followers)
-                insertNum = size(followers)
+     subroutine addToFollowers(n)
+        character(*), intent(in) :: n
+        character(NAME_MAX_LEN), allocatable :: tempFollowers(:)
+        integer(4), allocatable :: tempSteps(:, :)
+        type(SpritePoz), pointer :: p
+        integer :: rc, num, insertNum, followerCount
+        integer :: oldRows, requiredRows, stepRow
+    
+        followerCount = 0
+        if (allocated(followers)) followerCount = size(followers)
+    
+        ! Reuse an empty slot, or prepare a larger follower list.
+        insertNum = followerCount + 1
+        do num = 1, followerCount
+            if (followers(num) == "") then
+                insertNum = num
+                exit
             end if
-        else
-            allocate(followers(1), stat = rc)
-            if (rc /= 0) call displayDebug("Failed to allocate Followers!")
-
-            insertNum = 1
+        end do
+    
+        if (insertNum > followerCount) then
+            allocate(tempFollowers(insertNum), stat=rc)
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate followers!")
+                return
+            end if
+    
+            if (followerCount > 0) then
+                tempFollowers(1:followerCount) = followers
+            end if
         end if
-
+    
+        ! Count history rows along the first dimension.
+        oldRows = 0
+        if (allocated(playerSteps)) oldRows = size(playerSteps, 1)
+        requiredRows = max(followerCount, insertNum) * FOLLOWER_STEP
+    
+        if (requiredRows > oldRows) then
+            allocate(tempSteps(requiredRows, 2), stat=rc)
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate playerSteps!")
+                return
+            end if
+    
+            if (oldRows > 0) then
+                tempSteps(1:oldRows, :) = playerSteps
+            end if
+            tempSteps(oldRows + 1:requiredRows, :) = -1
+            call move_alloc(tempSteps, playerSteps)
+        end if
+    
+        if (allocated(tempFollowers)) call move_alloc(tempFollowers, followers)
         followers(insertNum) = n
-        startNum             = 0
-
-        if (size(followers) * FOLLOWER_STEP > size(playerSteps)) then
-            if (size(playerSteps) > 0) then
-                allocate(tempsteps(size(playerSteps, 1) + FOLLOWER_STEP, 2), stat = rc)
-                if (rc /= 0) call displayDebug("Failed to allocate tempSteps!")            
-            
-                do num2 = 1, size(playerSteps), 1
-                   tempSteps(num2, 1) = playerSteps(num2, 1)  
-                   tempSteps(num2, 2) = playerSteps(num2, 2)  
-                end do
-
-                startNum = size(playerSteps, 1) + 1
-                call move_alloc(tempSteps, playerSteps)
-
-            else
-               startNum = 1 
-               allocate(playerSteps(size(followers) * FOLLOWER_STEP, 2), stat = rc) 
-               if (rc /= 0) call displayDebug("Failed to allocate PlayerSteps!")
-            end if
-        else
-
-        end if 
-
-        if (startNum > 0) then
-            do num2 = startNum, size(playerSteps, 1), 1
-               playerSteps(num2, 1) = -1
-               playerSteps(num2, 2) = -1
-            end do
-        end if
-
+    
+        ! A unit already on the map can start following from its current position.
         nullify(p)
         call setPointerByName(LAYER_PLAYGROUND, n, p, .FALSE.)
-
-        if (associated(p) .EQV. .FALSE.) then
-
-            if (playerSteps(insertNum * FOLLOWER_STEP, 1) > -1) then             
-                call setUnit(n, playerSteps(insertNum * FOLLOWER_STEP, 1), &
-                                playerSteps(insertNum * FOLLOWER_STEP, 2), LAYER_PLAYGROUND, "")
-            else
-                do num = 1, size(followers) + 1, 1
-                   if (num > size(followers)) then
-                       call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)  
-                       call setUnit(n, playerOnMap%x, playerOnMap%y, LAYER_PLAYGROUND, "")  
-
-                       !call displayDebugNumTxt("X: ", playerOnMap%x) 
-                       !call displayDebugNumTxt("Y: ", playerOnMap%y) 
-
-                   else   
-                       if (playerSteps(insertNum * FOLLOWER_STEP, 1) > -1) then             
-                           call setUnit(n, playerSteps(num * FOLLOWER_STEP, 1), &
-                                           playerSteps(num * FOLLOWER_STEP, 2), LAYER_PLAYGROUND, "") 
-                           exit
-                       end if 
-                   end if 
-                end do
+        if (associated(p)) return
+    
+        stepRow = insertNum * FOLLOWER_STEP
+        if (playerSteps(stepRow, 1) > -1) then
+            call setUnit(n, playerSteps(stepRow, 1), &
+                            playerSteps(stepRow, 2), LAYER_PLAYGROUND, "")
+            return
+        end if
+    
+        ! If its own history slot is empty, try the other slots in order.
+        do num = 1, size(followers)
+            stepRow = num * FOLLOWER_STEP
+            if (playerSteps(stepRow, 1) > -1) then
+                call setUnit(n, playerSteps(stepRow, 1), &
+                                playerSteps(stepRow, 2), LAYER_PLAYGROUND, "")
+                return
             end if
-        end if 
-
+        end do
+    
+        call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)
+        call setUnit(n, playerOnMap%x, playerOnMap%y, LAYER_PLAYGROUND, "")
     end subroutine
 
     subroutine removeFromFollowers(n)
@@ -1850,7 +1903,7 @@ MODULE GameMap
         end if
         
         if (autoSpawnerName /= "" .AND. spawnPlayerName /= "") then
-            call spawnPlayerAtSpawner(autoSpawnerName, spawnPlayerName, .FALSE.)
+            call spawnPlayerAtSpawner(autoSpawnerName, spawnPlayerName, currentMap%typ == MAP_FIGHTING)
             lockCameraToPlayer = .TRUE.
             cameraFollowUnit   = 0
             !call addToFollowers("ChiakiNormMapF")
@@ -1858,6 +1911,8 @@ MODULE GameMap
 
         call playMusic("")
         call movementIdle%timerStart(PERFECT_WAIT * 6)
+
+        call runTriggers(.TRUE.)
 
     end subroutine 
 
@@ -1924,7 +1979,7 @@ MODULE GameMap
         integer(2), dimension(:), allocatable  :: d
         character(4)                           :: headerTyp
         integer(2)                             :: nameLen, nameLen2
-        integer(8)                             :: siz, offset
+        integer(8)                             :: siz, offset, sizT, sizA
         integer(1)                             :: stat
         logical                                :: addCwd
         integer(4)                             :: numOfUnits, x, y
@@ -1932,7 +1987,7 @@ MODULE GameMap
         logical                                :: dbg = .FALSE.
 
         if (addCwd) then
-            call loadBinary(trim(CWD()) // "\map\" // fname // ".xxm", d, siz, .TRUE.)
+            call loadBinary(trim(CWD()) // "\map\" // trim(fname) // ".xxm", d, siz, .TRUE.)
         else
             call loadBinary(fname, d, siz, .TRUE.)
         end if
@@ -2013,6 +2068,20 @@ MODULE GameMap
 
         call getName(d, offset, nameLen, autoSpawnerName)
         call getName(d, offset, nameLen, spawnPlayerName)
+
+        sizT = ReadInt8FromData(d, offset)
+
+        if (sizT > 0) then
+            triggerText = readLongText(d, sizT, offset)
+        end if
+
+        sizA = ReadInt8FromData(d, offset)
+
+        if (sizA > 0) then
+            actionText = readLongText(d, sizA, offset)
+        end if
+
+        call compile(.FALSE.)
 
         if (dbg) call displayDebug("Done.")
         r = .TRUE.

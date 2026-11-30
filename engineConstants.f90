@@ -173,6 +173,8 @@ MODULE engineConstants
     "walkN" , "walkNW" , "walkW" , "walkSW" , "walkS" , "walkSE" , "walkE" , "walkNE" , &
     "windN" , "windNW" , "windW" , "windSW" , "windS" , "windSE" , "windE" , "windNE"   /)
 
+    CHARACTER(NAME_MAX_LEN), parameter :: firstMap = "TerrainX"
+
     character(NAME_MAX_LEN), dimension(2) , target :: twoSpriteList       = (/ "normal", "wind"/)
     character(2), dimension(8), parameter :: directions = (/ &
     "N ", "NW", "W ", "SW", "S ", "SE", "E ", "NE" /)    
