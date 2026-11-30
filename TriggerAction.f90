@@ -86,7 +86,7 @@ MODULE TriggerAction
     end type
 
     type actionGroup
-        character(NAME_MAX_LEN)                 :: name, nextAction
+        character(NAME_MAX_LEN)                 :: name
         type(action), dimension(:), allocatable :: actionList
 
         contains
@@ -461,32 +461,79 @@ MODULE TriggerAction
 
     subroutine compile(validate)
         logical                   :: validate
-        type(triggerGroup)        :: tempTriggerGroup
-        type(actionGroup)         :: tempActionGroup
-        character(:), allocatable :: txt, group, noComments, errorText
+        character(:), allocatable :: txtT, txtA, errorText
+        integer(1)                :: rc
+
+        call removeTriggersAndActions(actionOrTrigger )
+        errorText      = ""
+
+        if (validate) then
+            call WDialogPutString(IDF_Errors, "")
+
+            if (actionOrTrigger == TRIGGER_MODE) then
+                call WDialogGetStringA(IDF_Code, txtT)
+                txtA = actionText
+            else
+                call WDialogGetStringA(IDF_Code, txtA)
+                txtT = triggerText
+            end if
+        else
+            txtT = triggerText
+            txtA = actionText
+        end if
+
+        call compileOnePart(ACTION_MODE , txtA, errorText)
+        call compileOnePart(TRIGGER_MODE, txtT, errorText)
+
+        if (allocated(errorText )) then
+            if (validate) then
+                call WDialogPutString(IDF_Errors, errorText)
+            else
+                if (errorText /= "") then
+                    call displayDebug("Errors during compilation! Check log.")
+                    call writeOutDebug(errorText)
+                end if
+            end if
+        else
+            if (validate) then
+                call WDialogPutString(IDF_Errors, "")
+            end if
+        end if
+
+        if (allocated(txtT)) then
+            deallocate(txtT, stat = rc)  
+            if (rc /= 0) call displayDebug("Failed to deallocate txtT!") 
+        end if
+
+        if (allocated(txtA)) then
+            deallocate(txtA, stat = rc)  
+            if (rc /= 0) call displayDebug("Failed to deallocate txtA!")
+        end if
+
+        if (allocated(errorText )) then
+            deallocate(errorText , stat = rc)  
+            if (rc /= 0) call displayDebug("Failed to deallocate errorText!") 
+        end if
+
+    end subroutine
+
+
+    subroutine compileOnePart(at, txt, errorText)
+        type(triggerGroup)                       :: tempTriggerGroup
+        type(actionGroup)                        :: tempActionGroup
+        character(*)                             :: txt
+        character(:), allocatable                :: group, noComments
+        character(:), allocatable, intent(inout) :: errorText
 
         integer(8)                :: startInd, endInd, ind
         logical                   :: insideComment
         integer(2)                :: bracketLevel, groupNum
-        integer(1)                :: rc
-
-        if (validate) then
-            call WDialogPutString(IDF_Errors, "")
-            call WDialogGetStringA(IDF_Code, txt)
-        else
-            if (actionOrTrigger == TRIGGER_MODE) then
-                txt = triggerText
-            else
-                txt = actionText
-            end if
-            call removeTriggersAndActions(actionOrTrigger )
-        end if
+        integer(1)                :: rc, at
 
         startInd       = 1
         insideComment  = .FALSE.
         bracketLevel   = 0
         noComments     = ""
-        errorText      = ""
 
         do ind = 1, len_trim(txt), 1
             if (insideComment .EQV. .FALSE.) then
@@ -532,10 +579,10 @@ MODULE TriggerAction
                group    = noComments(startInd:ind)  
                groupNum = groupNum + 1         
 
-               if (actionOrTrigger == TRIGGER_MODE) then 
-                   call processGroupT(group, errorText, validate, groupNum) 
+               if (at == TRIGGER_MODE) then 
+                   call processGroupT(group, errorText, groupNum) 
                else
-                   call processGroupA(group, errorText, validate, groupNum) 
+                   call processGroupA(group, errorText, groupNum) 
                end if 
                 
                deallocate(group     , stat = rc)  
@@ -550,25 +597,8 @@ MODULE TriggerAction
             call buildError(errorText, 0, 0, 0, "parenthesesNumberError", paramsCloseChar // " " // paramsCloseChar)
         end if    
 
-        if (validate) then
-            call WDialogPutString(IDF_Errors, errorText)
-        else
-            if (errorText /= "") then
-                call displayDebug("Errors during compilation! Check log.")
-                call writeOutDebug(errorText)
-            else
-
-            end if
-        end if
-
-        deallocate(txt       , stat = rc)  
-        if (rc /= 0) call displayDebug("Failed to deallocate txt!") 
-
         deallocate(noComments, stat = rc)  
         if (rc /= 0) call displayDebug("Failed to deallocate noComments!") 
-
-        deallocate(errorText , stat = rc)  
-        if (rc /= 0) call displayDebug("Failed to deallocate errorText!") 
 
     end subroutine
 
@@ -600,8 +630,7 @@ MODULE TriggerAction
 
     end function
 
-    subroutine processGroupT(txt, errorText, validate, groupNum)
-        logical                                  :: validate
+    subroutine processGroupT(txt, errorText, groupNum)
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(triggerGroup)                       :: tempTriggerGroup
@@ -611,10 +640,10 @@ MODULE TriggerAction
         integer(8)                               :: ind, startInd, closeTriggerPos
         integer(2)                               :: countTriggerCloser, bracketLevel 
         character(:), allocatable                :: triggerPart, actionPart
+        integer(1)                               :: rc
 
         countTriggerCloser         = 0 
         tempActionGroup%name       = ""
-        tempActionGroup%nextACtion = ""
 
         bracketLevel               = 0
         closeTriggerPos            = 0
@@ -644,19 +673,57 @@ MODULE TriggerAction
             return
         end select
 
-        triggerPart = txt(1:closeTriggerPos - 1)
-        actionPart  = txt(closeTriggerPos + 1:len_trim(txt) - 1)
+        if (errorText == "") then
+            triggerPart = txt(1:closeTriggerPos - 1)
+            actionPart  = txt(closeTriggerPos + 1:len_trim(txt) - 1)
+            
+            call processTriggers(triggerPart, errorText, groupNum, tempTriggerGroup)
+    
+            if (errorText == "") then
+                if (allocated(tempTriggerGroup%triggerList) .EQV. .FALSE.) then         
+                    call buildError(errorText, groupNum, 0, 0, "triggerListEmpty", "")
+                else    
+                    if (size(tempTriggerGroup%triggerList) == 0) then
+                        call buildError(errorText, groupNum, 0, 0, "triggerListEmpty", "")
+                    end if
+                end if
+            end if
         
-        call processTriggers(triggerPart, errorText, validate, groupNum, tempTriggerGroup)
-        call processActions( actionPart , errorText, validate, groupNum, tempActionGroup , .TRUE.)
+            if (errorText == "") then
+                call processActions( actionPart , errorText, groupNum, tempActionGroup , .TRUE.)
+            end if
 
-        if (errorText == "" .AND. (validate .EQV. .FALSE.)) call addNewTriggerGroup(tempTriggerGroup)
+            if (errorText == "") then
+                if (allocated(tempActionGroup%actionList) .EQV. .FALSE.) then         
+                    call buildError(errorText, groupNum, 0, 0, "actionListEmpty", "")
+                else    
+                    if (size(tempActionGroup%actionList) == 0) then
+                        call buildError(errorText, groupNum, 0, 0, "actionListEmpty", "")
+                    else        
+                        if (allocated(tempTriggerGroup%actions)) then
+                            deallocate(tempTriggerGroup%actions, stat = RC)
+                            if ( rc /= 0 ) call displayDebug("Failed to deallocate tempTriggerGroup Actions!")
+                            
+                            allocate(tempTriggerGroup%actions(size(tempActionGroup%actionList)), stat = RC)
+                            if ( rc /= 0 ) call displayDebug("Failed to allocate tempTriggerGroup Actions!")
+
+                            do ind = 1, size(tempActionGroup%actionList), 1
+                               tempTriggerGroup%actions(ind) = tempActionGroup%actionList(ind)%paramList(1)%getAsChar() 
+                            end do
+
+                        end if
+                    end if
+                end if
+            end if
+
+        end if
+
+        if (errorText == "") call addNewTriggerGroup(tempTriggerGroup)
 
         call tempTriggerGroup%dropTriggerList()
     end subroutine
 
-    subroutine processTriggers(txt, errorText, validate, groupNum, tempTriggerGroup)
-        logical                                  :: validate
+    subroutine processTriggers(txt, errorText, groupNum, tempTriggerGroup)
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(triggerGroup), intent(inout)        :: tempTriggerGroup
@@ -711,9 +778,10 @@ MODULE TriggerAction
                    end if
 
                    call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, TRIGGER_MODE) 
+
                    if (errorText == "") then
-                       !call statement2Trigger(statementStruct, tempTrigger, OR) 
-                       call tempTriggerGroup%addNewTrigger(tempTrigger)
+                       call statement2Trigger(statementStruct, tempTrigger, OR) 
+                       if (errorText == "") call tempTriggerGroup%addNewTrigger(tempTrigger)
 
                        if (allocated(tempTrigger%paramList)) then
                            deallocate(tempTrigger%paramList, stat = rc) 
@@ -734,14 +802,92 @@ MODULE TriggerAction
                end if  
 
                startInd = ind + 1 
- 
+               exit
             end do
         end do        
 
     end subroutine
 
-    subroutine processActions(txt, errorText, validate, groupNum, tempActionGroup, afterTriggerAction)
-        logical                                  :: validate
+    subroutine statement2Trigger(statementStruct, tempTrigger, OR)
+        type(stStruct), intent(in)    :: statementStruct
+        type(trigger) , intent(inout) :: tempTrigger
+        logical                       :: OR
+        integer(2)                    :: ind
+        integer(1)                    :: ind2, rc
+
+        tempTrigger%OR = OR
+
+        do ind = 1, size(commandList), 1
+           if (commandList(ind)%name == statementStruct%command) then
+               select case(statementStruct%command)
+               case("startMap")
+                     tempTrigger%typ = TRIGGER_TYPE_STARTMAP
+               end select     
+
+               if (allocated(commandList(ind)%paramTypes)) then
+                   allocate(tempTrigger%paramList(size(commandList(ind)%paramTypes)), stat = rc) 
+                   if (rc /= 0) call displayDebug("Failed to allocate tempTrigger's paramList!") 
+
+                   do ind2 = 1, size(commandList(ind)%paramTypes), 1 
+                      select case(commandList(ind)%paramTypes(ind2))
+                      case(VAR_INT)    
+                           call tempTrigger%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))     
+
+                      case default  
+                           call tempTrigger%paramList(ind2)%setAsChar(statementStruct%params(ind2)%str)     
+
+                      end select  
+                   end do 
+               end if   
+
+               return 
+           end if 
+        end do
+
+    end subroutine
+
+    subroutine statement2Action(statementStruct, tempAction)
+        type(stStruct), intent(in)    :: statementStruct
+        type(action)  , intent(inout) :: tempAction
+        integer(2)                    :: ind
+        integer(1)                    :: ind2, rc
+
+        do ind = 1, size(commandList), 1
+           if (commandList(ind)%name == statementStruct%command) then
+               select case(statementStruct%command)
+               case("call")
+                     tempAction%typ = ACTION_TYPE_CALL
+               case("name")
+                     tempAction%typ = ACTION_TYPE_NAME
+               case("spawnPlayer")
+                     tempAction%typ = ACTION_TYPE_SPAWNPLAYER
+               case("addFollower")
+                     tempAction%typ = ACTION_TYPE_ADDFOLLOWER
+               end select    
+
+               if (allocated(commandList(ind)%paramTypes)) then
+                   allocate(tempAction%paramList(size(commandList(ind)%paramTypes)), stat = rc) 
+                   if (rc /= 0) call displayDebug("Failed to allocate tempTrigger's paramList!") 
+
+                   do ind2 = 1, size(commandList(ind)%paramTypes), 1 
+                      select case(commandList(ind)%paramTypes(ind2))
+                      case(VAR_INT)    
+                           call tempAction%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))     
+
+                      case default  
+                           call tempAction%paramList(ind2)%setAsChar(statementStruct%params(ind2)%str)     
+
+                      end select  
+                   end do 
+               end if   
+
+               return 
+           end if 
+        end do
+
+    end subroutine
+
+    subroutine processActions(txt, errorText, groupNum, tempActionGroup, afterTriggerAction)
         character(*)                             :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(actionGroup), intent(inout)         :: tempActionGroup
@@ -750,7 +896,7 @@ MODULE TriggerAction
 
         integer(2)                               :: actionNum, bracketLevel, countOpen, countClose  
         integer(8)                               :: ind, startInd
-        integer(1)                               :: rc, ind2
+        integer(1)                               :: rc, ind2, m 
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
         logical                                  :: afterTriggerAction
@@ -790,11 +936,17 @@ MODULE TriggerAction
                    else 
                        statementText = txt(startInd:ind)
                    end if
-
-                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, ACTION_MODE) 
+                   
+                   if (afterTriggerAction) then
+                       m = TRIGGER_MODE
+                   else
+                       m = ACTION_MODE
+                   end if   
+   
+                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, m) 
                    if (errorText == "") then
-                       !call statement2Trigger(statementStruct, tempTrigger, OR) 
-                       call tempActionGroup%addNewAction(tempAction)
+                       call statement2Action(statementStruct, tempAction) 
+                       if (errorText == "") call tempActionGroup%addNewAction(tempAction)
 
                        if (allocated(tempAction%paramList)) then
                            deallocate(tempAction%paramList, stat = rc) 
@@ -816,7 +968,7 @@ MODULE TriggerAction
                end if  
 
                startInd = ind + 1 
- 
+               exit 
             end do
         end do        
 
@@ -1135,20 +1287,47 @@ MODULE TriggerAction
         txt = txt(:kept)
     end subroutine
 
-    subroutine processGroupA(txt, errorText, validate, groupNum)
-        logical                                  :: validate
+    subroutine processGroupA(txt, errorText, groupNum)
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(actionGroup)                        :: tempActionGroup
         integer(2), intent(in)                   :: groupNum 
-        integer(8)                               :: ind, startInd, bracketLevel 
+        integer(8)                               :: counter, ind
 
         tempActionGroup%name       = ""
-        tempActionGroup%nextACtion = ""
       
-        call processActions(txt(1:len(txt) - 1), errorText, validate, groupNum, tempActionGroup, .FALSE.)
+        call processActions(txt(1:len(txt) - 1), errorText, groupNum, tempActionGroup, .FALSE.)
 
-        if (errorText == "" .AND. (validate .EQV. .FALSE.)) call addNewActionGroup(tempActionGroup)
+        if (errorText == "") then
+            if (allocated(tempActionGroup%actionList) .EQV. .FALSE.) then         
+                call buildError(errorText, groupNum, 0, 0, "actionListEmpty", "")
+            else    
+                if (size(tempActionGroup%actionList) == 0) then
+                    call buildError(errorText, groupNum, 0, 0, "actionListEmpty", "")
+                end if
+            end if
+        end if
+
+        counter = 0
+        if (errorText == "") then
+            do ind = 1, size(tempActionGroup%actionList), 1
+               if (tempActionGroup%actionList(ind)%typ == ACTION_TYPE_NAME) then
+                   counter = counter + 1 
+                   if (counter > 1) exit
+                   tempActionGroup%name = tempActionGroup%actionList(ind)%paramlist(1)%getAsChar() 
+               end if 
+            end do
+
+            select case(counter)
+            case(0)
+                call buildError(errorText, groupNum, 0, 0, "noNameForGroup", "")
+            case(2)
+                call buildError(errorText, groupNum, 0, 0, "tooManyNameForGroup", "")
+            end select 
+
+        end if
+
+        if (errorText == "") call addNewActionGroup(tempActionGroup)
 
         call tempActionGroup%dropActionList()
 

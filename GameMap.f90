@@ -1547,7 +1547,7 @@ MODULE GameMap
         integer(1)                            :: rc
         character(MAX_PATH_LEN)               :: fname
         integer(2), dimension(:), allocatable :: fullD
-        integer(8)                            :: siz, ind, ind2, numOfUnits                                   
+        integer(8)                            :: siz, ind, ind2, numOfUnits, sizT, sizA                                   
 
         fname = FileDialog("map\", .TRUE., "xxm ")  
 
@@ -1609,6 +1609,27 @@ MODULE GameMap
         
       siz = siz + 1 + len_trim(autoSpawnerName) + 1 + len_trim(spawnPlayerName)  
          
+      !  
+      !  8 BYTES: TriggerText Len
+      !  X BYTES: TriggerText
+      !  8 BYTES:  ActionText Len
+      !  X BYTES:  ACtionText      
+      !  
+
+      if (allocated(triggerText)) then
+          sizT = len_trim(triggerText)
+      else  
+          sizT = 0
+      end if
+
+      if (allocated(actionText)) then
+          sizA = len_trim(actionText)
+      else  
+          sizA = 0
+      end if       
+
+      siz = siz + 8 + sizT + 8 + sizA
+          
       allocate(fullD(siz), stat = rc)  
       if (rc /= 0) call displayDebug("Failed to allocate bytes for saving the Map!")  
 
@@ -1656,6 +1677,20 @@ MODULE GameMap
 
       call putName(fullD, ind, trim(autoSpawnerName))
       call putName(fullD, ind, trim(spawnPlayerName))
+
+      call WriteInt8ToData(fullD, ind, sizT)  
+
+      if (allocated(triggerText) .AND. sizT > 0) then  
+          call writeChars2Bin(fullD, triggerText, ind, sizT)
+          ind = ind + sizT  
+      end if  
+
+      call WriteInt8ToData(fullD, ind, sizA)  
+
+      if (allocated(actionText)  .AND. sizA > 0) then  
+          call writeChars2Bin(fullD, actionText, ind, sizA)
+          ind = ind + sizA    
+      end if   
 
       call writeBin2File(fname, fullD, .TRUE., .TRUE.)
 

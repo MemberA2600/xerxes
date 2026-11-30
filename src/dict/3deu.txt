@@ -182,3 +182,7 @@ CommandNotAllowedForActions => Befehl nicht zulässig für Erignisse
 paramNotNumeric => Parameter Nicht Nummerisch
 paramNotBool => Parameter Nicht Booleanisch
 paramNotSuitable => Parameter Nicht Geeignet
+triggerListEmpty => Auslösüngliste Ist Leer
+actionListEmpty => Ereignisliste ist Leer
+noNameForGroup => Keine Name Für Gruppe
+tooManyNameForGroup => Zu Viele Name Für Gruppe

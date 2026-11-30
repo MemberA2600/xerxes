@@ -182,3 +182,7 @@ CommandNotAllowedForActions => Parancs Események Esetén Nem Megengedett
 paramNotNumeric => Paraméter Nem Szám
 paramNotBool => Paraméter Nem Logikai
 paramNotSuitable => Paraméter Nem Elfogadott
+triggerListEmpty => Üres Feltétellista
+actionListEmpty => Üres Eseménylista
+noNameForGroup => A Csoportnak Nincs Neve
+tooManyNameForGroup => A Csoportnak Túl Sok Neve Van

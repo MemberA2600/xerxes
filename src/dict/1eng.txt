@@ -182,3 +182,7 @@ CommandNotAllowedForActions => Command Not Allowed for Actions
 paramNotNumeric => Param Not Numeric
 paramNotBool => Param Not Bool
 paramNotSuitable => Param Not Suitable
+triggerListEmpty => Trigger List Empty
+actionListEmpty => Action List Empty
+noNameForGroup => No Name For Group
+tooManyNameForGroup => Too Many Name For Group
