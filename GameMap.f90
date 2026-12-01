@@ -99,6 +99,14 @@ MODULE GameMap
     logical                                    :: windOld
     character(NAME_MAX_LEN)                    :: defaultFloorOld, defaultFloor, &
                                                   playerOnMapName = "" 
+    type backUpData
+         logical                                            :: active = .FALSE.
+         character(NAME_MAX_LEN)                            :: playerName
+         integer                                            :: playerX, playerY   
+         character(NAME_MAX_LEN), dimension(:), allocatable :: followers
+    end type
+
+    type(backUpData) :: backup
 
     contains
 !
@@ -641,8 +649,7 @@ MODULE GameMap
               select case(actions(ind)%actionList(ind2)%typ)
               case(ACTION_TYPE_SPAWNPLAYER)
                    call spawnPlayerAtSpawner(actions(ind)%actionList(ind2)%paramList(2)%getAsChar(), &
-                                             actions(ind)%actionList(ind2)%paramList(1)%getAsChar(), &
-                                             currentMap%typ == MAP_FIGHTING)
+                                             actions(ind)%actionList(ind2)%paramList(1)%getAsChar()  )
                    lockCameraToPlayer = .TRUE.
                    cameraFollowUnit   = 0
 
@@ -1893,7 +1900,9 @@ MODULE GameMap
     subroutine loadMapByNameAndRunIt(n)
         character(*)                           :: n
         logical                                :: r    
-
+        integer(1)                             :: ind, rc
+    
+        call initMapVars()
         call resetMapSettings()
         r = loadMapFile(n, .TRUE.)
 
@@ -1902,11 +1911,31 @@ MODULE GameMap
             return
         end if
         
-        if (autoSpawnerName /= "" .AND. spawnPlayerName /= "") then
-            call spawnPlayerAtSpawner(autoSpawnerName, spawnPlayerName, currentMap%typ == MAP_FIGHTING)
+        if (backup%active) then
+            autoSpawnerName = ""
+            spawnPlayerName = ""
+
+            call spawnPlayerAtXY(backup%playerName, backUp%playerX, backUp%playerY)
+            if (allocated(backup%followers)) then
+                do ind = 1, size(backup%followers), 1
+                   call addToFollowers(backup%followers(ind))  
+                end do
+
+                deallocate(backup%followers, stat = rc)
+                if (rc /= 0) call displayDebug("Failed to deallocate followers backup!")
+            
+            end if
+
             lockCameraToPlayer = .TRUE.
             cameraFollowUnit   = 0
-            !call addToFollowers("ChiakiNormMapF")
+        end if
+
+        backup%active = .FALSE.
+
+        if (autoSpawnerName /= "" .AND. spawnPlayerName /= "") then
+            call spawnPlayerAtSpawner(autoSpawnerName, spawnPlayerName)
+            lockCameraToPlayer = .TRUE.
+            cameraFollowUnit   = 0
         end if
 
         call playMusic("")
@@ -1915,6 +1944,26 @@ MODULE GameMap
         call runTriggers(.TRUE.)
 
     end subroutine 
+
+    subroutine createBackUp()
+        integer(1)          :: rc
+
+        backUp%active     = .TRUE.
+        backUp%playerName = playerOnMapName
+        call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
+        backUp%playerX    = playerOnMap%X
+        backUp%playerY    = playerOnMap%Y
+
+        if (allocated(backup%followers)) then
+            deallocate(backup%followers, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate followers backup!")
+        end if
+
+        if (allocated(followers)) then
+            call move_alloc(followers, backup%Followers)    
+        end if    
+
+    end subroutine
 
     subroutine playMusic(title)
         character(*)                        :: title
@@ -1933,7 +1982,7 @@ MODULE GameMap
 
     end subroutine 
 
-    subroutine spawnPlayerAtSpawner(spawnerName, playerUnit, fighting)
+    subroutine spawnPlayerAtSpawner(spawnerName, playerUnit)
         character(*)              :: spawnerName, playerUnit
         logical                   :: fighting
         type(SpritePoz) , pointer :: spawner
@@ -1954,6 +2003,22 @@ MODULE GameMap
         spawnY = centerY   - img%img%height 
 
         call setUnit(playerOnMapName, spawnX, spawnY, LAYER_PLAYGROUND, obj%name)
+        call addPointerToLastSpritePoz(playerOnMap, LAYER_PLAYGROUND)
+        call removeByType(TYPE_PLAYER_SPAWNER)
+
+    end subroutine
+
+    subroutine spawnPlayerAtXY(playerUnit, X, Y)
+        character(*)              :: playerUnit
+        integer(4)                :: X, Y
+        logical                   :: fighting
+        type(ObjectData), pointer :: obj
+        type(imageFile) , pointer :: img
+        
+        call getGameObjByName(  obj, playerOnMapName)
+        call getImageFileByName(img, obj%getSprite("standS"))
+
+        call setUnit(playerOnMapName, X, Y, LAYER_PLAYGROUND, obj%name)
         call addPointerToLastSpritePoz(playerOnMap, LAYER_PLAYGROUND)
         call removeByType(TYPE_PLAYER_SPAWNER)
 

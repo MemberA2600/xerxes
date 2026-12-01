@@ -18,9 +18,11 @@ MODULE TriggerAction
     public                          :: triggerGroup, actionGroup, trigger, action, &
                                        removeTriggersAndActions, triggers, actions, &
                                        triggerActionWindow, triggerActionLoop, var, loadSyntax, &
-                                       actionText, triggerText, strToNum, compile 
+                                       actionText, triggerText, strToNum, compile, &
+                                       initMapVars, deleteMapVar
+  
 
-    character(:), allocatable, target          :: actionText, triggerText
+    character(:), allocatable, target                        :: actionText, triggerText
 
     type allocStr
          character(:) , allocatable                          :: str
@@ -59,6 +61,8 @@ MODULE TriggerAction
          logical                                  :: oneMapOnly = .TRUE.    
          type(var)                                :: var   
     end  type
+
+    type(mapVar), dimension(:), allocatable, target :: mapVars
 
     type trigger
          integer(kind=1)                      :: typ
@@ -101,6 +105,119 @@ MODULE TriggerAction
 
     contains
 
+    subroutine searchMapVar(n, p) 
+        character(*)                         :: n
+        type(MapVar), pointer, intent(inout) :: p
+        integer(8)                           :: ind
+
+        if (associated(p)) nullify(p)
+
+        do ind = 1, size(mapVars), 1
+           if (mapVars(ind)%name == n) then
+               p => mapVars(ind)  
+               return
+           end if  
+        end do                
+
+    end subroutine
+
+    subroutine addOrSelectVar(n, p)
+        character(*)                         :: n
+        type(MapVar), pointer, intent(inout) :: p
+        integer(8)                           :: ind
+
+        if (associated(p)) nullify(p)
+
+        call searchMapVarbyName(n, p)
+
+        if (associated(p)) return
+
+        do ind = 1, size(mapVars), 1
+           if (mapVars(ind)%name == "") then
+               p => mapVars(ind)
+               mapVars(ind)%name = n
+               return   
+           end if  
+        end do
+
+        ind = size(mapVars) + 1
+        call expandMapVars()
+        
+        p => mapVars(ind)
+        mapVars(ind)%name = n 
+
+    end subroutine
+
+    subroutine deleteMapVarByName(n)
+        character(*)                         :: n
+        integer(8)                           :: ind
+
+        do ind = 1, size(mapVars), 1
+           if (mapVars(ind)%name == n) then
+               mapVars(ind)%name = ""
+               mapVars(ind)%oneMapOnly = .TRUE.
+               call mapVars(ind)%var%erase()  
+               return
+           end if  
+        end do  
+    end subroutine 
+
+    subroutine initMapVars()
+        integer(1)          :: rc
+
+        if (allocated(mapVars)) return
+
+        allocate(mapVars(SIZE_INIT), stat = rc)
+
+        if (rc /= 0) call displayDebug("Failed to allocate init MapVars!")
+
+        call defaultMapVars(1, SIZE_INIT)
+    end subroutine
+
+    subroutine defaultMapVars(from, to)
+        integer(8)              :: from, to, ind
+
+        if (allocated(mapVars) .EQV. .FALSE.) return
+
+        do ind = from, to, 1
+           if (ind < size(mapVars)) cycle 
+           if (ind > size(mapVars)) exit 
+           mapVars(ind)%name       = ""
+           mapVars(ind)%oneMapOnly = .TRUE.
+           call mapVars(ind)%var%erase()
+        end do
+    end subroutine
+
+    subroutine expandMapVars()
+        integer(1)                              :: rc
+        type(mapVar), dimension(:), allocatable :: temp    
+
+        if (allocated(mapVars) .EQV. .FALSE.) then
+            call initMapVars()
+            return
+        end if
+
+        allocate(temp(size(mapVars) + SIZE_ADD), stat = rc)     
+        temp(1:size(mapVars)) = mapVars
+
+        call move_alloc(temp, MapVars)
+
+        call defaultMapVars(size(mapVars) - SIZE_ADD + 1, size(mapVars))
+
+    end subroutine
+
+    subroutine eraseOneMapOnly()
+        integer(8)              :: ind
+
+        do ind = 1, size(mapVars), 1
+           if (mapVars(ind)%oneMapOnly) then
+              mapVars(ind)%name       = ""
+              call mapVars(ind)%var%erase() 
+           end if 
+        end do
+
+    end subroutine
+
     subroutine erase(this)
            class(var), intent(inout) :: this
            integer(1)                :: rc 
@@ -114,21 +231,30 @@ MODULE TriggerAction
     end subroutine
 
     subroutine setAsChar(this, c)
-           class(var), intent(inout) :: this
-           integer(1)                :: rc  
-           character(*)              :: c 
-
-           call this%erase()
-           this%typ = VAR_CHAR
-           
-           allocate(this%bytes(NAME_MAX_LEN), stat = rc)     
-           if (rc /= 0) call displayDebug("Failed to allocate var as char!") 
-            
-           this%bytes = 0 
-           call writeChars2Bin(this%bytes, c, 1, len_trim(c))
-
-           if (len_trim(c) /= NAME_MAX_LEN) this%bytes(len_trim(c) + 1 : NAME_MAX_LEN) = Z'20'  
-
+        class(var), intent(inout) :: this
+        character(*), intent(in)  :: c
+        integer                   :: rc, n, ind, pos
+    
+        call this%erase()
+    
+        n = len_trim(c)
+        allocate(this%bytes((n + 1) / 2), stat=rc)
+        if (rc /= 0) then
+            call displayDebug("Failed to allocate var as char!")
+            return
+        end if
+    
+        this%typ = VAR_CHAR
+    
+        do ind = 1, size(this%bytes)
+            pos = 2 * ind - 1
+            this%bytes(ind) = ichar(c(pos:pos), kind=2)
+    
+            if (pos < n) then
+                this%bytes(ind) = ior(this%bytes(ind), &
+                    ishft(ichar(c(pos + 1:pos + 1), kind=2), 8))
+            end if
+        end do
     end subroutine
 
     subroutine setAsInt(this, i)
@@ -147,12 +273,35 @@ MODULE TriggerAction
     end subroutine
 
     function getAsChar(this) result(r)
-           class(var), intent(inout) :: this
-           character(NAME_MAX_LEN)   :: r 
-                 
-           call bin2Char(r, this%bytes, NAME_MAX_LEN, .FALSE.) 
-
-    end function    
+        class(var), intent(in)    :: this
+        character(:), allocatable :: r
+        integer                   :: n, ind, pos
+    
+        if (.not. allocated(this%bytes)) then
+            r = ''
+            return
+        end if
+    
+        if (this%typ /= VAR_CHAR) then
+            r = ''
+            return
+        end if
+    
+        n = 2 * size(this%bytes)
+        if (n > 0) then
+            if (ibits(this%bytes(size(this%bytes)), 8, 8) == 0) n = n - 1
+        end if
+    
+        allocate(character(len=n) :: r)
+    
+        do ind = 1, size(this%bytes)
+            pos = 2 * ind - 1
+            r(pos:pos) = char(ibits(this%bytes(ind), 0, 8))
+            if (pos < n) then
+                r(pos+1:pos+1) = char(ibits(this%bytes(ind), 8, 8))
+            end if
+        end do
+    end function   
 
     function getAsInt(this) result(r)
            class(var), intent(inout) :: this
