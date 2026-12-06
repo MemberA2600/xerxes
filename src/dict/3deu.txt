@@ -186,3 +186,5 @@ triggerListEmpty => Auslösüngliste Ist Leer
 actionListEmpty => Ereignisliste ist Leer
 noNameForGroup => Keine Name Für Gruppe
 tooManyNameForGroup => Zu Viele Name Für Gruppe
+paramIsNotCompare => Parameter ist kein Vergleichszeichen
+paramIsNotArithmetic => Parameter ist kein Rechenzeichen

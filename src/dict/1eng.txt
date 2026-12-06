@@ -186,3 +186,7 @@ triggerListEmpty => Trigger List Empty
 actionListEmpty => Action List Empty
 noNameForGroup => No Name For Group
 tooManyNameForGroup => Too Many Name For Group
+paramIsNotCompare => Param is not a Compare Sign
+paramIsNotArithmetic => Param is not an Arithmetic Sign
+inActionsCallNotAllowed => In Actions 'Call' Not Allowed
+inTriggerOnlyCallAllowed => In Triggers only 'Call' Allowed 

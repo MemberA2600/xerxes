@@ -134,8 +134,12 @@ MODULE engineConstants
 
                                         TYPE_COMMON_UNIT      = -128  ,&
                                         TYPE_BOOL             = -128  ,&
-                                        TYPE_ACTION           = -127  
- 
+                                        TYPE_ACTION           = -127  ,&
+                                        TYPE_VALUE            = -126  ,&
+                                        TYPE_COMPARE          = -125  ,&
+                                        TYPE_ARITHMETIC       = -124  ,& 
+                                        TYPE_VARIABLE         = -123  
+
     integer(1), parameter           ::  COLLECT_NORMAL        = 0   ,&
                                         COLLECT_BASEFLOOR     = 1   ,&
                                         COLLECT_LEFTOVERS     = 2
@@ -189,13 +193,23 @@ MODULE engineConstants
     integer(1), parameter :: VAR_NULL = 0, VAR_INT = 1, VAR_CHAR = 2
 
     integer(1), parameter :: TRIGGER_TYPE_STARTMAP    = 1, &
+                             TRIGGER_TYPE_IFVALUE     = 2, &
                               ACTION_TYPE_CALL        = 1, &
                               ACTION_TYPE_NAME        = 2, & 
                               ACTION_TYPE_SPAWNPLAYER = 3, & 
-                              ACTION_TYPE_ADDFOLLOWER = 4     
+                              ACTION_TYPE_ADDFOLLOWER = 4, &
+                              ACTION_TYPE_SETVALUE    = 5, &
+                              ACTION_TYPE_MATH        = 6, &
+                              ACTION_TYPE_DEBUG       = 7
+
 
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &
                                delimiterOrChar = "|", paramsOpenChar = "(", paramsCloseChar = ")", escapeChar = "\" 
+
+    character(2), parameter :: equal       = "= ", notEqual       = "! ", largerThan = "> ", largerOrEqual = ">=", &
+                               smallerThan = "< ", smallerOrEqual = "<=" 
+
+    character(1), parameter :: add = "+", minus = "-", multi = "*", divide = "/", power = "^", root = "~" 
 
 END MODULE engineConstants

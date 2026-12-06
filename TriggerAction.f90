@@ -19,7 +19,9 @@ MODULE TriggerAction
                                        removeTriggersAndActions, triggers, actions, &
                                        triggerActionWindow, triggerActionLoop, var, loadSyntax, &
                                        actionText, triggerText, strToNum, compile, &
-                                       initMapVars, deleteMapVar
+                                       initMapVars, deleteMapVar, setMapVarAsInt, setMapVarAsChar, &
+                                       getMapVarAsInt, getMapVarAsChar, getAllVariableNames, setMapVarAsBool, &
+                                       getMapVarAsBool
   
 
     character(:), allocatable, target                        :: actionText, triggerText
@@ -105,12 +107,112 @@ MODULE TriggerAction
 
     contains
 
+    subroutine setMapVarAsInt(n, v, o)
+        character(*)                         :: n
+        type(MapVar), pointer                :: p     
+        logical                              :: o
+        integer(2)                           :: v
+
+        call addOrSelectVar(n, p)
+        p%oneMapOnly = o
+        call p%var%setAsInt(v)
+
+    end subroutine 
+
+    subroutine setMapVarAsChar(n, v, o)
+        character(*)                         :: n, v
+        type(MapVar), pointer                :: p     
+        logical                              :: o
+
+        call addOrSelectVar(n, p)
+        p%oneMapOnly = o
+        call p%var%setAsChar(v)
+
+    end subroutine 
+
+    subroutine setMapVarAsBool(n, v, o)
+        character(*)                         :: n, v
+        character(:), allocatable            :: v2
+        type(MapVar), pointer                :: p     
+        logical                              :: o
+        integer(2)                           :: v3, rc
+
+        call addOrSelectVar(n, p)
+
+        v2 = boolToIntStr(removeEscapes(v)) 
+        if (v2 == "0" .OR. v2 == "1") then
+            read(v2, "(I1.1)") v3
+            call p%var%setAsInt(v3)
+            p%oneMapOnly = o
+        else
+            call displayDebug(v // " cannot be parsed to bool!")
+        end if
+
+        if (allocated(v2)) then
+            deallocate(v2, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate v2 for MarVar Bool set!")
+        end if
+    end subroutine 
+
+    function getMapVarAsInt(n) result(r)
+        character(*)                         :: n
+        type(MapVar), pointer                :: p     
+        integer(2)                           :: r
+
+        call addOrSelectVar(n, p)
+        if ((associated(p) .EQV. .FALSE.) .OR. p%var%typ /= VAR_INT) then
+             r = 0
+        else
+             r = p%var%getAsInt()
+        end if
+          
+    end function
+
+    function getMapVarAsBool(n) result(r2)
+        character(*)                         :: n
+        type(MapVar), pointer                :: p     
+        integer(2)                           :: r
+        character(:), allocatable            :: r2
+
+        call addOrSelectVar(n, p)
+        if ((associated(p) .EQV. .FALSE.) .OR. p%var%typ /= VAR_INT) then
+             r2 = ""
+        else
+             r = p%var%getAsInt()
+
+             select case(r)
+             case(0)
+                r2 = "F"
+             case(1)
+                r2 = "T"
+             case default   
+                r2 = ""
+             end select
+
+        end if
+          
+    end function
+
+    function getMapVarAsChar(n) result(r)
+        character(*)                         :: n
+        type(MapVar), pointer                :: p     
+        character(:), allocatable            :: r
+
+        call addOrSelectVar(n, p)
+        if ((associated(p) .EQV. .FALSE.)) then
+             r = ""
+        else
+             r = p%var%getAsChar()
+        end if
+          
+    end function
+
     subroutine searchMapVar(n, p) 
         character(*)                         :: n
         type(MapVar), pointer, intent(inout) :: p
         integer(8)                           :: ind
 
-        if (associated(p)) nullify(p)
+        nullify(p)
 
         do ind = 1, size(mapVars), 1
            if (mapVars(ind)%name == n) then
@@ -121,14 +223,15 @@ MODULE TriggerAction
 
     end subroutine
 
+
     subroutine addOrSelectVar(n, p)
         character(*)                         :: n
         type(MapVar), pointer, intent(inout) :: p
         integer(8)                           :: ind
 
-        if (associated(p)) nullify(p)
+        nullify(p)
 
-        call searchMapVarbyName(n, p)
+        call searchMapVar(n, p)
 
         if (associated(p)) return
 
@@ -148,7 +251,7 @@ MODULE TriggerAction
 
     end subroutine
 
-    subroutine deleteMapVarByName(n)
+    subroutine deleteMapVar(n)
         character(*)                         :: n
         integer(8)                           :: ind
 
@@ -180,7 +283,6 @@ MODULE TriggerAction
         if (allocated(mapVars) .EQV. .FALSE.) return
 
         do ind = from, to, 1
-           if (ind < size(mapVars)) cycle 
            if (ind > size(mapVars)) exit 
            mapVars(ind)%name       = ""
            mapVars(ind)%oneMapOnly = .TRUE.
@@ -276,16 +378,22 @@ MODULE TriggerAction
         class(var), intent(in)    :: this
         character(:), allocatable :: r
         integer                   :: n, ind, pos
-    
+        character(6)              :: intText
+
         if (.not. allocated(this%bytes)) then
             r = ''
             return
         end if
     
-        if (this%typ /= VAR_CHAR) then
-            r = ''
+        select case(this%typ)
+        case(VAR_INT)
+            write(intText, "(I0)") this%bytes(1)
+            r = trim(intText)
             return
-        end if
+        case(VAR_NULL)
+            r = ""
+            return
+        end select
     
         n = 2 * size(this%bytes)
         if (n > 0) then
@@ -379,11 +487,11 @@ MODULE TriggerAction
  
     end subroutine
 
-    subroutine removeTriggersAndActions(mode)
-        integer(1)           :: rc, mode
+    subroutine removeTriggersAndActions()
+        integer(1)           :: rc
         integer              :: num
 
-        if (allocated(triggers) .AND. mode /= ACTION_MODE) then
+        if (allocated(triggers)) then
             do num = 1, size(triggers)
                 call triggers(num)%dropTriggerList()
             end do
@@ -392,7 +500,7 @@ MODULE TriggerAction
             if (rc /= 0) call displayDebug("Failed to deallocate triggers!")
         end if
     
-        if (allocated(actions)  .AND. mode /= TRIGGER_MODE) then
+        if (allocated(actions)) then
             do num = 1, size(actions)
                 call actions(num)%dropActionList()
             end do
@@ -613,7 +721,7 @@ MODULE TriggerAction
         character(:), allocatable :: txtT, txtA, errorText
         integer(1)                :: rc
 
-        call removeTriggersAndActions(actionOrTrigger )
+        call removeTriggersAndActions()
         errorText      = ""
 
         if (validate) then
@@ -839,7 +947,7 @@ MODULE TriggerAction
             end if
         
             if (errorText == "") then
-                call processActions( actionPart , errorText, groupNum, tempActionGroup , .TRUE.)
+                call processActions( actionPart , errorText, groupNum, tempActionGroup, .TRUE.)
             end if
 
             if (errorText == "") then
@@ -963,6 +1071,7 @@ MODULE TriggerAction
         logical                       :: OR
         integer(2)                    :: ind
         integer(1)                    :: ind2, rc
+        integer(1), dimension(3)      :: typs
 
         tempTrigger%OR = OR
 
@@ -971,6 +1080,8 @@ MODULE TriggerAction
                select case(statementStruct%command)
                case("startMap")
                      tempTrigger%typ = TRIGGER_TYPE_STARTMAP
+               case("ifValue")
+                     tempTrigger%typ = TRIGGER_TYPE_IFVALUE
                end select     
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -978,13 +1089,23 @@ MODULE TriggerAction
                    if (rc /= 0) call displayDebug("Failed to allocate tempTrigger's paramList!") 
 
                    do ind2 = 1, size(commandList(ind)%paramTypes), 1 
-                      select case(commandList(ind)%paramTypes(ind2))
+
+                      if (commandList(ind)%paramTypes(ind2) == VAR_NULL) then
+                          typs= getTyps(statementStruct%params(ind2)%str)
+                          if (typs(3) == TYPE_VARIABLE) typs(1) = VAR_CHAR  
+                      else
+                          typs(1) = commandList(ind)%paramTypes(ind2)  
+                      end if     
+
+                      select case(typs(1))
                       case(VAR_INT)    
                            call tempTrigger%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))     
 
-                      case default  
+                      case (VAR_CHAR)  
                            call tempTrigger%paramList(ind2)%setAsChar(statementStruct%params(ind2)%str)     
 
+                      case (VAR_NULL)  
+                           call displayDebug("Type for " // statementStruct%params(ind2)%str // " is null!") 
                       end select  
                    end do 
                end if   
@@ -1000,6 +1121,7 @@ MODULE TriggerAction
         type(action)  , intent(inout) :: tempAction
         integer(2)                    :: ind
         integer(1)                    :: ind2, rc
+        integer(1), dimension(3)      :: typs
 
         do ind = 1, size(commandList), 1
            if (commandList(ind)%name == statementStruct%command) then
@@ -1012,6 +1134,12 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_SPAWNPLAYER
                case("addFollower")
                      tempAction%typ = ACTION_TYPE_ADDFOLLOWER
+               case("setValue")
+                     tempAction%typ = ACTION_TYPE_SETVALUE
+               case("math")
+                     tempAction%typ = ACTION_TYPE_MATH
+               case("displayDebug")
+                     tempAction%typ = ACTION_TYPE_DEBUG
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1019,13 +1147,23 @@ MODULE TriggerAction
                    if (rc /= 0) call displayDebug("Failed to allocate tempTrigger's paramList!") 
 
                    do ind2 = 1, size(commandList(ind)%paramTypes), 1 
-                      select case(commandList(ind)%paramTypes(ind2))
+
+                      if (commandList(ind)%paramTypes(ind2) == VAR_NULL) then
+                          typs= getTyps(statementStruct%params(ind2)%str)
+                          if (typs(3) == TYPE_VARIABLE) typs(1) = VAR_CHAR  
+                      else
+                          typs(1) = commandList(ind)%paramTypes(ind2)  
+                      end if    
+
+                      select case(typs(1))
                       case(VAR_INT)    
                            call tempAction%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))     
 
-                      case default  
+                      case (VAR_CHAR)
                            call tempAction%paramList(ind2)%setAsChar(statementStruct%params(ind2)%str)     
-
+            
+                      case (VAR_NULL)  
+                           call displayDebug("Type for " // statementStruct%params(ind2)%str // " is null!") 
                       end select  
                    end do 
                end if   
@@ -1036,7 +1174,7 @@ MODULE TriggerAction
 
     end subroutine
 
-    subroutine processActions(txt, errorText, groupNum, tempActionGroup, afterTriggerAction)
+    subroutine processActions(txt, errorText, groupNum, tempActionGroup, callOnly)
         character(*)                             :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(actionGroup), intent(inout)         :: tempActionGroup
@@ -1048,7 +1186,7 @@ MODULE TriggerAction
         integer(1)                               :: rc, ind2, m 
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
-        logical                                  :: afterTriggerAction
+        logical                                  :: callOnly
 
         actionNum    = 0
         startInd     = 1    
@@ -1085,14 +1223,14 @@ MODULE TriggerAction
                    else 
                        statementText = txt(startInd:ind)
                    end if
-                   
-                   if (afterTriggerAction) then
-                       m = TRIGGER_MODE
-                   else
-                       m = ACTION_MODE
-                   end if   
-   
-                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, m) 
+                     
+                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, ACTION_MODE) 
+
+                   if (errorText == "") then
+                       if (statementStruct%command == "call" .AND. (callOnly .EQV. .FALSE.)) call buildError(errorText, groupNum, actionNum, 0, "inActionsCallNotAllowed", statementStruct%command)
+                       if (statementStruct%command /= "call" .AND. (callOnly .EQV. .TRUE. )) call buildError(errorText, groupNum, actionNum, 0, "inTriggerOnlyCallAllowed", statementStruct%command)
+                   end if 
+
                    if (errorText == "") then
                        call statement2Action(statementStruct, tempAction) 
                        if (errorText == "") call tempActionGroup%addNewAction(tempAction)
@@ -1201,10 +1339,8 @@ MODULE TriggerAction
   
                if (starting == 1) exit 
 
-               statementStruct%params(ind)%str = trim(adjustl(removeEscapes(statementText(starting:ending)))) 
-               if (statementStruct%params(ind)%str == "T" .OR. statementStruct%params(ind)%str == "True"  .OR. statementStruct%params(ind)%str == "TRUE" ) statementStruct%params(ind)%str = "1" 
-               if (statementStruct%params(ind)%str == "F" .OR. statementStruct%params(ind)%str == "False" .OR. statementStruct%params(ind)%str == "FALSE") statementStruct%params(ind)%str = "0" 
-
+               statementStruct%params(ind)%str = boolToIntStr(removeEscapes(statementText(starting:ending))) 
+                    
             end do
 
         else     
@@ -1214,6 +1350,17 @@ MODULE TriggerAction
         call checkStatement(statementStruct, errorText, groupNum, actionNum, at)
 
     end subroutine
+
+    function boolToIntStr(c) result(r)
+        character(*)              :: c    
+        character(:), allocatable :: r
+
+        r = trim(adjustl(c))
+
+        if (r == "T" .OR. r == "True"  .OR. r == "TRUE" ) r = "1" 
+        if (r == "F" .OR. r == "False" .OR. r == "FALSE") r = "0" 
+
+    end function
 
     function removeEscapes(txt) result(r)
         character(*), intent(in)  :: txt
@@ -1275,6 +1422,12 @@ MODULE TriggerAction
                                               commandList(ind)%paramDetails(num), &
                                               errorText, groupNum, actionNum, num)  
                            end do 
+
+                           if ((statementStruct%command == "math"            .OR.& 
+                                statementStruct%command == "ifValue"          &
+                               ) .AND. errorText == "") then
+                               call extraCheck(errorText, statementStruct, actionNum, groupNum)
+                           end if 
                        end if 
                    else 
                        if (c > 0) call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
@@ -1290,6 +1443,128 @@ MODULE TriggerAction
 
     end subroutine
 
+    subroutine extraCheck(errorText, statementStruct, actionNum, groupNum)
+        character(:)  , allocatable, intent(inout)         :: errorText      
+        type(stStruct), intent(in)                         :: statementStruct
+        logical                                            :: onlyIntAlloved
+        integer(2)                                         :: actionNum, groupNum
+        integer(1), dimension(:), allocatable              :: checkThese
+        integer(1)                                         :: rc, num, typ, nnnum
+        integer(1), dimension(3)                           :: currTyps
+
+        onlyIntAlloved = .FALSE.
+
+        select case(statementStruct%command)
+        case("ifValue")
+             if (trim(adjustl(statementStruct%params(2)%str)) == largerThan      .OR. &
+                 trim(adjustl(statementStruct%params(2)%str)) == largerOrEqual   .OR. &
+                 trim(adjustl(statementStruct%params(2)%str)) == smallerThan     .OR. &
+                 trim(adjustl(statementStruct%params(2)%str)) == smallerOrEqual) onlyIntAlloved = .TRUE.
+
+             allocate(checkThese(2), stat = rc)
+             if (rc /= 0) call displayDebug("Failed to allocate list of indexes to check!")
+
+             checkthese = (/ 1, 3 /)
+        case("math")
+             onlyIntAlloved = .TRUE.
+             allocate(checkThese(2), stat = rc)
+             if (rc /= 0) call displayDebug("Failed to allocate list of indexes to check!")
+             checkthese = (/ 1, 3 /)
+
+        end select
+
+        typ   = VAR_NULL
+        nnnum = 0
+
+        do num = 1, size(checkThese), 1
+           currTyps = getTyps(statementStruct%params(checkThese(num))%str) 
+
+           if (currTyps(1) == VAR_NULL) cycle 
+
+           if   (currTyps(1) /= VAR_INT .AND. (onlyIntAlloved)) then
+                 call buildError(errorText, groupNum, actionNum, checkThese(num), &
+                                "paramNotSuitable", statementStruct%params(checkThese(num))%str)
+                 exit 
+           end if   
+        
+           if (typ == VAR_NULL) then
+               typ   = currTyps(2) 
+               nnnum = num 
+           else
+               if (currTyps(2) /= typ) then  
+                   call buildError(errorText, groupNum, actionNum, checkThese(num), &
+                                  "paramsNotCompatible", statementStruct%params(checkThese(nnnum))%str  // " " // statementStruct%params(checkThese(num))%str)
+                   exit 
+               end if 
+           end if  
+
+        end do
+
+        if (allocated(checkThese)) then
+            deallocate(checkThese, stat = rc)
+            if (rc /= 0)  call displayDebug("Failed to deallocate list of indexes to check!")
+        end if        
+
+    end subroutine
+    
+    function getTyps(param) result(typs)
+        integer(1), dimension(3)                :: typs        
+        character(*)                            :: param
+        character(:), allocatable               :: temp
+        type(MapVar), dimension(:), allocatable :: list
+        integer(1)                              :: rc
+        integer(4)                              :: num
+
+        typs = VAR_NULL
+        
+        if (isNum(param, .TRUE.)) then
+            typs(1) = VAR_INT
+            typs(2) = TYPE_EMPTY    
+            return
+        end if
+
+        temp = boolToIntStr(param)
+        if (temp == "0" .OR. temp == "1") then
+            typs(1) = VAR_INT
+            typs(2) = TYPE_BOOL 
+            return
+        end if
+
+        call fetchAllSetVarsToMapVars(list)
+    
+        if (allocated(list)) then
+            do num = 1, size(list), 1
+               if (list(num)%name == param) then 
+                   typs(1) = list(num)%var%typ
+                   typs(2) = TYPE_EMPTY 
+    
+                   if (list(num)%var%typ == VAR_INT) then
+                       if (list(num)%var%getAsInt() == 0 .OR. list(num)%var%getAsInt() == 1) typs(2) = TYPE_BOOL 
+                   end if      
+                   
+                   typs(3) = TYPE_VARIABLE  
+                   return 
+               end if 
+            end do
+        end if
+
+        typs(1) = VAR_CHAR
+
+        if (typs(2) == TYPE_EMPTY) typs(2) = typs(1)
+
+        if (allocated(temp)) then
+            deallocate(temp, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate temp!")
+        end if
+
+        if (allocated(list)) then
+            deallocate(list, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate list!")
+        end if
+
+
+    end function
+
     subroutine checkParam(paramStr, paramType, paramDetail, errorText, groupNum, actionNum, paramNum)
         character(*)                                       :: paramStr
         integer(1)                                         :: paramType, paramDetail, rc, paramNum
@@ -1301,8 +1576,7 @@ MODULE TriggerAction
 
         select case(paramType)
         case(VAR_INT)    
-
-             if (isNum(paramStr, .FALSE.) .EQV. .FALSE.) then   
+             if (isNum(paramStr, .TRUE.) .EQV. .FALSE.) then   
                  call buildError(errorText, groupNum, actionNum, paramNum, "paramNotNumeric", paramStr)
                  return
              end if   
@@ -1329,6 +1603,26 @@ MODULE TriggerAction
                   call collectNames(list, TYPE_PLAYER_SPAWNER, .FALSE.)
              case(TYPE_FOLLOWER_MAP)
                   call collectNames(list, TYPE_FOLLOWER_MAP  , .TRUE. )
+             case(TYPE_COMPARE)
+                  if (trim(adjustl(paramStr)) == equal           .OR. &
+                      trim(adjustl(paramStr)) == notEqual        .OR. &
+                      trim(adjustl(paramStr)) == largerThan      .OR. &
+                      trim(adjustl(paramStr)) == largerOrEqual   .OR. &
+                      trim(adjustl(paramStr)) == smallerThan     .OR. &
+                      trim(adjustl(paramStr)) == smallerOrEqual) return   
+                  skip = .TRUE.  
+                  call buildError(errorText, groupNum, actionNum, paramNum, "paramIsNotCompare", paramStr)
+
+             case(TYPE_ARITHMETIC)   
+                  if (trim(adjustl(paramStr)) == add             .OR. &
+                      trim(adjustl(paramStr)) == minus           .OR. & 
+                      trim(adjustl(paramStr)) == multi           .OR. & 
+                      trim(adjustl(paramStr)) == divide          .OR. & 
+                      trim(adjustl(paramStr)) == power           .OR. & 
+                      trim(adjustl(paramStr)) == root           ) return 
+                  skip = .TRUE.  
+                  call buildError(errorText, groupNum, actionNum, paramNum, "paramIsNotArithmetic", paramStr)
+
              case default
                   skip = .TRUE.  
              end select
@@ -1338,7 +1632,7 @@ MODULE TriggerAction
     
                  if (allocated(list)) then
                      do ind = 1, size(list), 1
-                        if (paramStr == list(ind)) then
+                        if (trim(adjustl(paramStr)) == trim(adjustl(list(ind)))) then
                             found = .TRUE.
                             exit
                         end if    
@@ -1374,7 +1668,9 @@ MODULE TriggerAction
         else
             select case(typ)
             case(TYPE_ACTION)
-                 call getAllActionNames(list)   
+                 call getAllActionNames(list) 
+            case(TYPE_VARIABLE)
+                 call getAllVariableNames(list, .FALSE.) 
             case default
                  call getSpritePozNamesByType(list, typ)
             end select
@@ -1402,6 +1698,90 @@ MODULE TriggerAction
             end do
         end if
             
+    end subroutine 
+
+    subroutine fetchAllSetVarsToMapVars(list)
+        type(MapVar), dimension(:), allocatable, intent(inout) :: list
+        integer(4)                                             :: num, num2, c
+        integer(1)                                             :: rc
+        
+        c = 0   
+        if (allocated(actions)) then
+            do num     = 1, size(actions)                , 1
+               do num2 = 1, size(actions(num)%actionList), 1 
+                  if (actions(num)%actionList(num2)%typ == ACTION_TYPE_SETVALUE) c = c + 1 
+               end do 
+            end do 
+        end if            
+
+        if (c == 0) return
+
+        allocate(list(c), stat = rc)   
+        if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Variables in code!")  
+
+        c = 0
+
+        do num     = 1, size(actions)                , 1
+          do num2 = 1, size(actions(num)%actionList), 1 
+             if (actions(num)%actionList(num2)%typ == ACTION_TYPE_SETVALUE) then
+                 c = c + 1  
+
+                 list(c)%name = actions(num)%actionList(num2)%paramList(1)%getAsChar()
+                 list(c)%var  = actions(num)%actionList(num2)%paramList(2)
+              end if   
+           end do 
+        end do 
+
+    end subroutine
+
+    subroutine getAllVariableNames(list, inGame)
+        integer(1)                                                        :: rc
+        character(NAME_MAX_LEN), dimension(:), allocatable, intent(inout) :: list
+        integer(4)                                                        :: num, num2, c
+        logical                                                           :: inGame
+
+        if (allocated(list)) then
+          deallocate(list, stat = rc)   
+            if (rc /= 0) call displayDebug("Failed to deallocate list of collected names of Variables!")
+        end if 
+
+        if (inGame) then
+            if (allocated(mapVars)) then
+                allocate(list(size(mapVars)), stat = rc)   
+                if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Variables!")  
+        
+                do num = 1 , size(mapVars), 1
+                   list(num) = mapVars(num)%name  
+                end do
+            end if
+        else
+            c = 0   
+
+            if (allocated(actions)) then
+                do num     = 1, size(actions)                , 1
+                   do num2 = 1, size(actions(num)%actionList), 1 
+                      if (actions(num)%actionList(num2)%typ == ACTION_TYPE_SETVALUE) c = c + 1 
+                   end do 
+                end do 
+            end if            
+
+            if (c == 0) return
+
+            allocate(list(c), stat = rc)   
+            if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Variables in code!")  
+
+            c = 0
+
+            do num     = 1, size(actions)                , 1
+               do num2 = 1, size(actions(num)%actionList), 1 
+                  if (actions(num)%actionList(num2)%typ == ACTION_TYPE_SETVALUE) then
+                      c = c + 1  
+                      list(c) = actions(num)%actionList(num2)%paramList(1)%getAsChar()  
+                  end if   
+               end do 
+            end do 
+
+        end if 
     end subroutine 
 
     function strToNum(c) result(r)
@@ -1627,6 +2007,15 @@ MODULE TriggerAction
                               case("follower")
                                     commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
                                     commandList(insertNum)%paramDetails(ind2) = TYPE_FOLLOWER_MAP
+                              case("value")  
+                                    commandList(insertNum)%paramTypes(ind2)   = VAR_NULL  
+                                    commandList(insertNum)%paramDetails(ind2) = TYPE_VALUE
+                              case("compare")  
+                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
+                                    commandList(insertNum)%paramDetails(ind2) = TYPE_COMPARE
+                              case("arithmetic")  
+                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
+                                    commandList(insertNum)%paramDetails(ind2) = TYPE_ARITHMETIC
                               case default
                                     call displayDebug("Invalid paramtype " // paramStr(ind2) // "!")
                               end select  

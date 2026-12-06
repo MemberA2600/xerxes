@@ -186,3 +186,7 @@ triggerListEmpty => Üres Feltétellista
 actionListEmpty => Üres Eseménylista
 noNameForGroup => A Csoportnak Nincs Neve
 tooManyNameForGroup => A Csoportnak Túl Sok Neve Van
+paramIsNotCompare => A Paraméter nem egy Összehasonlítójel
+paramIsNotArithmetic => A Paraméter nem egy Aritmetikai Jel
+inActionsCallNotAllowed => Eseményeknél a 'Call' Nem Engedélyezett
+inTriggerOnlyCallAllowed => Feltételeknél csak a 'Call' Engedélyezett 
