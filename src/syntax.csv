@@ -4,7 +4,7 @@ call;7;1;action;null;null;null;null
 name;7;1;char;null;null;null;null
 spawnPlayer;1;1;player;spawner;null;null;null
 addFollower;1;1;follower;null;null;null;null
-setValue;7;1;char;value;null;null;null
+setValue;7;1;char;value;bool;null;null
 ifValue;7;0;value;compare;value;null;null
 math;7;1;value;arithmetic;value;null;null
 displayDebug;7;1;char;value;null;null;null

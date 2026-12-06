@@ -21,7 +21,7 @@ MODULE TriggerAction
                                        actionText, triggerText, strToNum, compile, &
                                        initMapVars, deleteMapVar, setMapVarAsInt, setMapVarAsChar, &
                                        getMapVarAsInt, getMapVarAsChar, getAllVariableNames, setMapVarAsBool, &
-                                       getMapVarAsBool
+                                       getMapVarAsBool, getTyps, boolToIntStr
   
 
     character(:), allocatable, target                        :: actionText, triggerText
@@ -46,6 +46,7 @@ MODULE TriggerAction
 
     type var
          integer(1)                            :: typ
+         logical                               :: bool   
          integer(2), dimension(:), allocatable :: bytes
 
          contains
@@ -116,6 +117,7 @@ MODULE TriggerAction
         call addOrSelectVar(n, p)
         p%oneMapOnly = o
         call p%var%setAsInt(v)
+        p%var%bool = .FALSE.
 
     end subroutine 
 
@@ -135,15 +137,20 @@ MODULE TriggerAction
         character(:), allocatable            :: v2
         type(MapVar), pointer                :: p     
         logical                              :: o
-        integer(2)                           :: v3, rc
+        integer(2)                           :: rc
 
         call addOrSelectVar(n, p)
 
         v2 = boolToIntStr(removeEscapes(v)) 
-        if (v2 == "0" .OR. v2 == "1") then
-            read(v2, "(I1.1)") v3
-            call p%var%setAsInt(v3)
+        if (v2 == "T" .OR. v2 == "F") then
+            if (v2 == "T") then
+                call p%var%setAsInt(1)
+            else
+                call p%var%setAsInt(0)
+            end if
+
             p%oneMapOnly = o
+            p%var%bool = .TRUE.
         else
             call displayDebug(v // " cannot be parsed to bool!")
         end if
@@ -325,6 +332,7 @@ MODULE TriggerAction
            integer(1)                :: rc 
 
            this%typ                  = VAR_NULL
+           this%bool                 = .FALSE. 
 
            if (allocated(this%bytes)) then
                deallocate(this%bytes, stat = rc) 
@@ -387,8 +395,17 @@ MODULE TriggerAction
     
         select case(this%typ)
         case(VAR_INT)
-            write(intText, "(I0)") this%bytes(1)
-            r = trim(intText)
+            if (this%bool) then
+                if (this%bytes(1) == 0) then
+                    r = "F"
+                else
+                    r = "T"
+                end if
+            else
+                write(intText, "(I0)") this%bytes(1)
+                r = trim(intText)
+            end if
+
             return
         case(VAR_NULL)
             r = ""
@@ -1095,12 +1112,23 @@ MODULE TriggerAction
                           if (typs(3) == TYPE_VARIABLE) typs(1) = VAR_CHAR  
                       else
                           typs(1) = commandList(ind)%paramTypes(ind2)  
+                          typs(2) = commandList(ind)%paramDetails(ind2)  
                       end if     
 
                       select case(typs(1))
-                      case(VAR_INT)    
-                           call tempTrigger%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))     
+                      case(VAR_INT) 
+                           if (typs(2) == TYPE_EMPTY) then   
+                               call tempTrigger%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))
+                               tempTrigger%paramList(ind2)%bool = .FALSE.      
+                           else 
+                               if (boolToIntStr(statementStruct%params(ind2)%str) == "T") then
+                                   call tempTrigger%paramList(ind2)%setAsInt(1)
+                               else 
+                                   call tempTrigger%paramList(ind2)%setAsInt(0)
+                               end if 
+                               tempTrigger%paramList(ind2)%bool = .TRUE.      
 
+                           end if 
                       case (VAR_CHAR)  
                            call tempTrigger%paramList(ind2)%setAsChar(statementStruct%params(ind2)%str)     
 
@@ -1153,11 +1181,23 @@ MODULE TriggerAction
                           if (typs(3) == TYPE_VARIABLE) typs(1) = VAR_CHAR  
                       else
                           typs(1) = commandList(ind)%paramTypes(ind2)  
+                          typs(2) = commandList(ind)%paramDetails(ind2)  
                       end if    
 
                       select case(typs(1))
                       case(VAR_INT)    
-                           call tempAction%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))     
+                           if (typs(2) == TYPE_EMPTY) then   
+                               call tempAction%paramList(ind2)%setAsInt(strToNum(statementStruct%params(ind2)%str))
+                               tempAction%paramList(ind2)%bool = .FALSE.      
+                           else 
+                               if (boolToIntStr(statementStruct%params(ind2)%str) == "T") then
+                                   call tempAction%paramList(ind2)%setAsInt(1)
+                               else 
+                                   call tempAction%paramList(ind2)%setAsInt(0)
+                               end if 
+                               tempAction%paramList(ind2)%bool = .TRUE.      
+
+                           end if    
 
                       case (VAR_CHAR)
                            call tempAction%paramList(ind2)%setAsChar(statementStruct%params(ind2)%str)     
@@ -1339,8 +1379,8 @@ MODULE TriggerAction
   
                if (starting == 1) exit 
 
-               statementStruct%params(ind)%str = boolToIntStr(removeEscapes(statementText(starting:ending))) 
-                    
+               statementStruct%params(ind)%str = &
+                   trim(adjustl(removeEscapes(statementText(starting:ending))))                    
             end do
 
         else     
@@ -1357,8 +1397,8 @@ MODULE TriggerAction
 
         r = trim(adjustl(c))
 
-        if (r == "T" .OR. r == "True"  .OR. r == "TRUE" ) r = "1" 
-        if (r == "F" .OR. r == "False" .OR. r == "FALSE") r = "0" 
+        if (r == "T" .OR. r == "True"  .OR. r == "TRUE" ) r = "T" 
+        if (r == "F" .OR. r == "False" .OR. r == "FALSE") r = "F" 
 
     end function
 
@@ -1524,7 +1564,7 @@ MODULE TriggerAction
         end if
 
         temp = boolToIntStr(param)
-        if (temp == "0" .OR. temp == "1") then
+        if (temp == "T" .OR. temp == "F") then
             typs(1) = VAR_INT
             typs(2) = TYPE_BOOL 
             return
@@ -1539,7 +1579,7 @@ MODULE TriggerAction
                    typs(2) = TYPE_EMPTY 
     
                    if (list(num)%var%typ == VAR_INT) then
-                       if (list(num)%var%getAsInt() == 0 .OR. list(num)%var%getAsInt() == 1) typs(2) = TYPE_BOOL 
+                       if (list(num)%var%bool) typs(2) = TYPE_BOOL 
                    end if      
                    
                    typs(3) = TYPE_VARIABLE  
@@ -1569,28 +1609,32 @@ MODULE TriggerAction
         character(*)                                       :: paramStr
         integer(1)                                         :: paramType, paramDetail, rc, paramNum
         character(:), allocatable, intent(inout)           :: errorText      
-        integer(2)                                         :: actionNum, groupNum, intDummy
+        integer(2)                                         :: actionNum, groupNum
         character(NAME_MAX_LEN), dimension(:), allocatable :: list        
         integer                                            :: ind
         logical                                            :: found, skip
+        character(:), allocatable                          :: bool
 
         select case(paramType)
         case(VAR_INT)    
-             if (isNum(paramStr, .TRUE.) .EQV. .FALSE.) then   
+             bool = boolToIntStr(paramStr)  
+
+             if ((isNum(paramStr, .TRUE.) .EQV. .FALSE.) .AND. bool /= "F" .AND. bool /= "T") then   
                  call buildError(errorText, groupNum, actionNum, paramNum, "paramNotNumeric", paramStr)
                  return
              end if   
 
              select case(paramDetail)   
              case(TYPE_BOOL)   
-                  intDummy = strToNum(paramStr)  
-                  if (intDummy /= 0 .AND. intDummy /= 1) then  
+                  if (bool /= "T" .AND. bool /= "F") then  
                       call buildError(errorText, groupNum, actionNum, paramNum, "paramNotBool", paramStr)
                       return
                   end if  
              !case default           
 
              end select
+
+             deallocate(bool, stat = rc)   
         case default
              skip = .FALSE.   
 
