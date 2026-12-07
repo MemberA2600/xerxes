@@ -210,6 +210,6 @@ MODULE engineConstants
     character(2), parameter :: equal       = "= ", notEqual       = "! ", largerThan = "> ", largerOrEqual = ">=", &
                                smallerThan = "< ", smallerOrEqual = "<=" 
 
-    character(1), parameter :: add = "+", minus = "-", multi = "*", divide = "/", power = "^", root = "~" 
+    character(1), parameter :: add = "+", minus = "-", multi = "*", divide = "/", power = "^", root = "~", modul = "%" 
 
 END MODULE engineConstants

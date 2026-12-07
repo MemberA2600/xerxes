@@ -21,7 +21,7 @@ MODULE TriggerAction
                                        actionText, triggerText, strToNum, compile, &
                                        initMapVars, deleteMapVar, setMapVarAsInt, setMapVarAsChar, &
                                        getMapVarAsInt, getMapVarAsChar, getAllVariableNames, setMapVarAsBool, &
-                                       getMapVarAsBool, getTyps, boolToIntStr
+                                       getMapVarAsBool, getTyps, boolToIntStr, getOneMapOnlySettings
   
 
     character(:), allocatable, target                        :: actionText, triggerText
@@ -171,6 +171,20 @@ MODULE TriggerAction
              r = 0
         else
              r = p%var%getAsInt()
+        end if
+          
+    end function
+
+    function getOneMapOnlySettings(n) result(r)
+        character(*)                         :: n
+        type(MapVar), pointer                :: p     
+        logical                              :: r
+
+        call addOrSelectVar(n, p)
+        if ((associated(p) .EQV. .FALSE.) .OR. p%var%typ /= VAR_INT) then
+             r = .FALSE.
+        else
+             r = p%OneMapOnly
         end if
           
     end function
@@ -1108,7 +1122,7 @@ MODULE TriggerAction
                    do ind2 = 1, size(commandList(ind)%paramTypes), 1 
 
                       if (commandList(ind)%paramTypes(ind2) == VAR_NULL) then
-                          typs= getTyps(statementStruct%params(ind2)%str)
+                          typs= getTyps(statementStruct%params(ind2)%str, .FALSE.)
                           if (typs(3) == TYPE_VARIABLE) typs(1) = VAR_CHAR  
                       else
                           typs(1) = commandList(ind)%paramTypes(ind2)  
@@ -1177,7 +1191,7 @@ MODULE TriggerAction
                    do ind2 = 1, size(commandList(ind)%paramTypes), 1 
 
                       if (commandList(ind)%paramTypes(ind2) == VAR_NULL) then
-                          typs= getTyps(statementStruct%params(ind2)%str)
+                          typs= getTyps(statementStruct%params(ind2)%str, .FALSE.)
                           if (typs(3) == TYPE_VARIABLE) typs(1) = VAR_CHAR  
                       else
                           typs(1) = commandList(ind)%paramTypes(ind2)  
@@ -1517,7 +1531,7 @@ MODULE TriggerAction
         nnnum = 0
 
         do num = 1, size(checkThese), 1
-           currTyps = getTyps(statementStruct%params(checkThese(num))%str) 
+           currTyps = getTyps(statementStruct%params(checkThese(num))%str, .FALSE.) 
 
            if (currTyps(1) == VAR_NULL) cycle 
 
@@ -1547,13 +1561,14 @@ MODULE TriggerAction
 
     end subroutine
     
-    function getTyps(param) result(typs)
+    function getTyps(param, ingame) result(typs)
         integer(1), dimension(3)                :: typs        
         character(*)                            :: param
         character(:), allocatable               :: temp
         type(MapVar), dimension(:), allocatable :: list
         integer(1)                              :: rc
         integer(4)                              :: num
+        logical                                 :: ingame
 
         typs = VAR_NULL
         
@@ -1570,8 +1585,12 @@ MODULE TriggerAction
             return
         end if
 
-        call fetchAllSetVarsToMapVars(list)
-    
+        if (ingame) then
+            list = mapVars
+        else    
+            call fetchAllSetVarsToMapVars(list)
+        end if    
+
         if (allocated(list)) then
             do num = 1, size(list), 1
                if (list(num)%name == param) then 
@@ -1662,6 +1681,7 @@ MODULE TriggerAction
                       trim(adjustl(paramStr)) == minus           .OR. & 
                       trim(adjustl(paramStr)) == multi           .OR. & 
                       trim(adjustl(paramStr)) == divide          .OR. & 
+                      trim(adjustl(paramStr)) == modul           .OR. & 
                       trim(adjustl(paramStr)) == power           .OR. & 
                       trim(adjustl(paramStr)) == root           ) return 
                   skip = .TRUE.  
