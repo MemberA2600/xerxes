@@ -4,3 +4,7 @@
 
  startMap?
  call(testAction)!
+
+ ifValue(test,=,1)?
+ call(ifOne)!
+	

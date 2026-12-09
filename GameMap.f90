@@ -678,7 +678,7 @@ MODULE GameMap
              if (typs(1) == typ1) then
                  if (typ1 == VAR_INT) then
                      if (typ2 /= typs(2)) then    
-                         call displayDebug("Compared values not compatible!")   
+                         call displayDebug("Compared values not compatible!#1 " // typText(paramC1, .TRUE.) // " " // typText(paramC3, .TRUE.))   
                      else   
                             
                          if (typ2 == TYPE_EMPTY) then
@@ -703,7 +703,7 @@ MODULE GameMap
                              case(notEqual)
                                  r = (paramI1 /= paramI3)   
                              case default
-                                 call displayDebug("Not valid compare type found!")   
+                                 call displayDebug("Not valid compare type found! " // paramC2)   
                              end select 
                           end if  
                      end if
@@ -714,11 +714,11 @@ MODULE GameMap
                      case(notEqual)
                          r = (paramC1 /= paramC3)   
                      case default
-                         call displayDebug("Not valid compare type found!")   
+                         call displayDebug("Not valid compare type found! " // paramC2)   
                      end select   
                  end if  
              else   
-                 call displayDebug("Compared values not compatible!")   
+                 call displayDebug("Compared values not compatible!#2 " // typText(paramC1, .TRUE.) // " " // typText(paramC3, .TRUE.))   
              end if   
 
              deallocate(paramC1, stat = rc) 
@@ -727,7 +727,6 @@ MODULE GameMap
 
         end select
     end function
-
 
     subroutine runAction(actionName) 
         character(*)              :: actionName
@@ -787,6 +786,7 @@ MODULE GameMap
                    deallocate(paramC1, stat = rc) 
                    deallocate(paramC2, stat = rc)
                    deallocate(paramC3, stat = rc)  
+                
               case(ACTION_TYPE_MATH)
                    paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
                    paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()                    
@@ -892,8 +892,19 @@ MODULE GameMap
                    deallocate(paramC1, stat = rc) 
                    deallocate(paramC2, stat = rc) 
                    deallocate(paramC3, stat = rc) 
-              case(ACTION_TYPE_DEBUG)  
+              case(ACTION_TYPE_DEBUG) 
+                   paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
+                   paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()                     
+                   typs  = getTyps(paramC2, .TRUE.) 
 
+                   if (typs(3) == TYPE_VARIABLE) then
+                       paramC2 = getMapVarAsChar(paramC2) 
+                   end if 
+
+                   call displayDebug(paramC1 // ": " // paramC2) 
+
+                   deallocate(paramC1, stat = rc) 
+                   deallocate(paramC2, stat = rc) 
               end select
            end do 
         

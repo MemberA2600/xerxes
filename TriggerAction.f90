@@ -21,7 +21,7 @@ MODULE TriggerAction
                                        actionText, triggerText, strToNum, compile, &
                                        initMapVars, deleteMapVar, setMapVarAsInt, setMapVarAsChar, &
                                        getMapVarAsInt, getMapVarAsChar, getAllVariableNames, setMapVarAsBool, &
-                                       getMapVarAsBool, getTyps, boolToIntStr, getOneMapOnlySettings
+                                       getMapVarAsBool, getTyps, boolToIntStr, getOneMapOnlySettings, typText
   
 
     character(:), allocatable, target                        :: actionText, triggerText
@@ -114,10 +114,13 @@ MODULE TriggerAction
         logical                              :: o
         integer(2)                           :: v
 
+        !call displayDebugNumTxt(n, v)
+
         call addOrSelectVar(n, p)
         p%oneMapOnly = o
         call p%var%setAsInt(v)
         p%var%bool = .FALSE.
+        !call displayDebug(mapvars(1)%name)
 
     end subroutine 
 
@@ -1586,6 +1589,9 @@ MODULE TriggerAction
         end if
 
         if (ingame) then
+            allocate(list(size(mapVars)), stat = rc)
+            if (rc /= 0) call displayDebug("Failed to allocate mapVar list copy!")
+
             list = mapVars
         else    
             call fetchAllSetVarsToMapVars(list)
@@ -2095,5 +2101,37 @@ MODULE TriggerAction
         if (rc /= 0) call displayDebug("Failed to deallocate character for syntax bytes!")
 
     end subroutine
+
+    function typText(c, ingame) result(r)
+        character(*)              :: c   
+        character(:), allocatable :: r
+        integer(1), dimension(3)  :: typs  
+        logical                   :: ingame
+
+        r  = c // " ("
+        typs = getTyps(c, ingame)
+
+        select case(typs(1))
+        case(VAR_NULL)
+             r = r // "null)"
+             return 
+        case(VAR_INT)
+             r = r // "int"
+
+             if (typs(2) == TYPE_BOOL)     r = r // " bool"   
+             if (typs(3) == TYPE_VARIABLE) r = r // " var"   
+
+        case(VAR_CHAR)
+             r = r // "char"
+
+             if (typs(3) == TYPE_VARIABLE) r = r // " var"   
+        case default
+             r = "error)"   
+             return
+        end select
+
+        r = r // ")"
+
+    end function
 
 END MODULE TriggerAction

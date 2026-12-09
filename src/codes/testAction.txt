@@ -3,6 +3,10 @@
 #                 #
   name(testAction),
   spawnPlayer(XerxesHealerMap,PlayerSpawner001),
-  addFollower(ChiakiNormMapF)!
-
+  addFollower(ChiakiNormMapF),
+  setValue(test, 1, T)! 
  
+  name(ifOne),
+  math(test,*,6),
+  displayDebug(test, test),
+  setValue(test, 0,  T)! 
