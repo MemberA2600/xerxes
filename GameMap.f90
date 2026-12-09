@@ -24,7 +24,7 @@ MODULE GameMap
     public   :: openBasicSettingsWindow, mapBasicSettings, initMapTimer, &
                 runGameLogic, doThingsOnMapEditor, closeMapEditor, UnitChooser, UnitAdderCheck, &
                 setSelection, saveMap, loadMap, getUnitNameDialogLoop, isItaUnitSettingsDialog, &
-                loadMapByNameAndRunIt
+                loadMapByNameAndRunIt, getMapTyp
 
     logical  :: canKill = .FALSE.
     character(NAME_MAX_LEN), dimension(:), allocatable :: baseFloorList, floorList, musicList, decoList, &
@@ -193,6 +193,30 @@ MODULE GameMap
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
               if (layerBlocks(b)%pozList(ind)%name == n.AND. &
+                 (layerBlocks(b)%pozList(ind)%dontCountMe .EQV. .FALSE.)) then 
+
+                  call layerBlocks(b)%pozList(ind)%killMe(.FALSE.)  
+                  was = .TRUE.  
+
+              end if  
+           end do 
+           if (was) call reorderPoz(b) 
+
+        end do
+
+    end subroutine
+
+    subroutine removeByNameAndType(n, t)
+        integer(1)                            :: t
+        character(*)                          :: n
+        integer(8)                            :: ind
+        integer(1)                            :: b
+        logical                               :: was        
+        
+        do b = 1, layerNum, 1
+           do ind = 1, layerBlocks(b)%nextIndexP, 1 
+              if (layerBlocks(b)%pozList(ind)%typFlag == t.AND. &
+                  layerBlocks(b)%pozList(ind)%name    == n.AND. &
                  (layerBlocks(b)%pozList(ind)%dontCountMe .EQV. .FALSE.)) then 
 
                   call layerBlocks(b)%pozList(ind)%killMe(.FALSE.)  
@@ -2396,11 +2420,18 @@ MODULE GameMap
             actionText = readLongText(d, sizA, offset)
         end if
 
-        call compile(.FALSE.)
+        call compile(.FALSE., currentMap%typ)
 
         if (dbg) call displayDebug("Done.")
         r = .TRUE.
 
     end function 
+
+    function getMapTyp() result(r)
+        integer(1)      :: r
+    
+        r = currentMap%typ
+
+    end function
 
 END MODULE GameMap

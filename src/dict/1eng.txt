@@ -190,3 +190,4 @@ paramIsNotCompare => Param is not a Compare Sign
 paramIsNotArithmetic => Param is not an Arithmetic Sign
 inActionsCallNotAllowed => In Actions 'Call' Not Allowed
 inTriggerOnlyCallAllowed => In Triggers only 'Call' Allowed 
+commandNotAllowedOnMapType => Command Not Allowed for Map Type

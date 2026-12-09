@@ -585,9 +585,9 @@ MODULE TriggerAction
 
     end subroutine
 
-    subroutine triggerActionWindow(at)
+    subroutine triggerActionWindow(at, mapType)
        INTEGER                                            :: ITYPE, rc
-       Integer(1)                                         :: at
+       Integer(1)                                         :: at, maptype
        TYPE(WIN_MESSAGE)                                  :: MESSAGE
        logical                                            :: change
 
@@ -630,7 +630,7 @@ MODULE TriggerAction
                      change = .TRUE.
                      EXIT   
                   case(ID_TriggerValidate)      
-                     call compile(.TRUE.)   
+                     call compile(.TRUE., mapType)   
                   CASE(ID_TriggerImport)
                      call importText()
                   CASE(ID_TriggerExport)
@@ -750,10 +750,10 @@ MODULE TriggerAction
         end if
     end subroutine
 
-    subroutine compile(validate)
+    subroutine compile(validate, mapType)
         logical                   :: validate
         character(:), allocatable :: txtT, txtA, errorText
-        integer(1)                :: rc
+        integer(1)                :: rc, maptype
 
         call removeTriggersAndActions()
         errorText      = ""
@@ -773,8 +773,8 @@ MODULE TriggerAction
             txtA = actionText
         end if
 
-        call compileOnePart(ACTION_MODE , txtA, errorText)
-        call compileOnePart(TRIGGER_MODE, txtT, errorText)
+        call compileOnePart(ACTION_MODE , txtA, errorText, mapType)
+        call compileOnePart(TRIGGER_MODE, txtT, errorText, mapType)
 
         if (allocated(errorText )) then
             if (validate) then
@@ -809,7 +809,7 @@ MODULE TriggerAction
     end subroutine
 
 
-    subroutine compileOnePart(at, txt, errorText)
+    subroutine compileOnePart(at, txt, errorText, mapType)
         type(triggerGroup)                       :: tempTriggerGroup
         type(actionGroup)                        :: tempActionGroup
         character(*)                             :: txt
@@ -819,7 +819,7 @@ MODULE TriggerAction
         integer(8)                :: startInd, endInd, ind
         logical                   :: insideComment
         integer(2)                :: bracketLevel, groupNum
-        integer(1)                :: rc, at
+        integer(1)                :: rc, at, maptype
 
         startInd       = 1
         insideComment  = .FALSE.
@@ -871,9 +871,9 @@ MODULE TriggerAction
                groupNum = groupNum + 1         
 
                if (at == TRIGGER_MODE) then 
-                   call processGroupT(group, errorText, groupNum) 
+                   call processGroupT(group, errorText, groupNum, mapType) 
                else
-                   call processGroupA(group, errorText, groupNum) 
+                   call processGroupA(group, errorText, groupNum, mapType) 
                end if 
                 
                deallocate(group     , stat = rc)  
@@ -921,7 +921,7 @@ MODULE TriggerAction
 
     end function
 
-    subroutine processGroupT(txt, errorText, groupNum)
+    subroutine processGroupT(txt, errorText, groupNum, mapType)
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(triggerGroup)                       :: tempTriggerGroup
@@ -931,7 +931,7 @@ MODULE TriggerAction
         integer(8)                               :: ind, startInd, closeTriggerPos
         integer(2)                               :: countTriggerCloser, bracketLevel 
         character(:), allocatable                :: triggerPart, actionPart
-        integer(1)                               :: rc
+        integer(1)                               :: rc, mapType
 
         countTriggerCloser         = 0 
         tempActionGroup%name       = ""
@@ -968,7 +968,7 @@ MODULE TriggerAction
             triggerPart = txt(1:closeTriggerPos - 1)
             actionPart  = txt(closeTriggerPos + 1:len_trim(txt) - 1)
             
-            call processTriggers(triggerPart, errorText, groupNum, tempTriggerGroup)
+            call processTriggers(triggerPart, errorText, groupNum, tempTriggerGroup, mapType)
     
             if (errorText == "") then
                 if (allocated(tempTriggerGroup%triggerList) .EQV. .FALSE.) then         
@@ -981,7 +981,7 @@ MODULE TriggerAction
             end if
         
             if (errorText == "") then
-                call processActions( actionPart , errorText, groupNum, tempActionGroup, .TRUE.)
+                call processActions( actionPart , errorText, groupNum, tempActionGroup, .TRUE., mapType)
             end if
 
             if (errorText == "") then
@@ -1014,7 +1014,7 @@ MODULE TriggerAction
         call tempTriggerGroup%dropTriggerList()
     end subroutine
 
-    subroutine processTriggers(txt, errorText, groupNum, tempTriggerGroup)
+    subroutine processTriggers(txt, errorText, groupNum, tempTriggerGroup, mapType)
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(triggerGroup), intent(inout)        :: tempTriggerGroup
@@ -1023,7 +1023,7 @@ MODULE TriggerAction
 
         integer(2)                               :: actionNum, bracketLevel, countOpen, countClose  
         integer(8)                               :: ind, startInd
-        integer(1)                               :: rc, ind2
+        integer(1)                               :: rc, ind2, mapType
         logical                                  :: OR
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
@@ -1068,7 +1068,7 @@ MODULE TriggerAction
                        statementText = txt(startInd:ind)
                    end if
 
-                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, TRIGGER_MODE) 
+                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, TRIGGER_MODE, maptype) 
 
                    if (errorText == "") then
                        call statement2Trigger(statementStruct, tempTrigger, OR) 
@@ -1231,7 +1231,7 @@ MODULE TriggerAction
 
     end subroutine
 
-    subroutine processActions(txt, errorText, groupNum, tempActionGroup, callOnly)
+    subroutine processActions(txt, errorText, groupNum, tempActionGroup, callOnly, mapType)
         character(*)                             :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(actionGroup), intent(inout)         :: tempActionGroup
@@ -1240,7 +1240,7 @@ MODULE TriggerAction
 
         integer(2)                               :: actionNum, bracketLevel, countOpen, countClose  
         integer(8)                               :: ind, startInd
-        integer(1)                               :: rc, ind2, m 
+        integer(1)                               :: rc, ind2, m, mapType 
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
         logical                                  :: callOnly
@@ -1281,7 +1281,7 @@ MODULE TriggerAction
                        statementText = txt(startInd:ind)
                    end if
                      
-                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, ACTION_MODE) 
+                   call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, ACTION_MODE, maptype) 
 
                    if (errorText == "") then
                        if (statementStruct%command == "call" .AND. (callOnly .EQV. .FALSE.)) call buildError(errorText, groupNum, actionNum, 0, "inActionsCallNotAllowed", statementStruct%command)
@@ -1319,7 +1319,7 @@ MODULE TriggerAction
     end subroutine
 
 
-    subroutine fetchStatement(statementText, statementStruct, errorText, groupNum, actionNum, at)
+    subroutine fetchStatement(statementText, statementStruct, errorText, groupNum, actionNum, at, maptype)
         character(*)                             :: statementText
         type(stStruct), intent(out)              :: statementStruct
         integer(8)                               :: ind, openP, closeP, starting, ending
@@ -1328,7 +1328,7 @@ MODULE TriggerAction
         character(:), allocatable, intent(inout) :: errorText      
         integer(1)                               :: commaNum
         integer(2)                               :: actionNum, groupNum
-        integer(1)                               :: at
+        integer(1)                               :: at, maptype
 
         statementStruct%command = ""
 
@@ -1404,7 +1404,7 @@ MODULE TriggerAction
             statementStruct%command = trim(adjustl(statementText))
         end if
 
-        call checkStatement(statementStruct, errorText, groupNum, actionNum, at)
+        call checkStatement(statementStruct, errorText, groupNum, actionNum, at, maptype)
 
     end subroutine
 
@@ -1445,15 +1445,22 @@ MODULE TriggerAction
         r = buffer(:outPos)
     end function
 
-    subroutine checkStatement(statementStruct, errorText, groupNum, actionNum, at)
+    subroutine checkStatement(statementStruct, errorText, groupNum, actionNum, at, maptype)
         type(stStruct), intent(inout)            :: statementStruct
         integer(2)                               :: ind
         character(:), allocatable, intent(inout) :: errorText      
         integer(2)                               :: actionNum, groupNum
-        integer(1)                               :: at, num, c    
+        integer(1)                               :: at, num, c, maptype    
 
         do ind = 1, size(commandList), 1 
            if (commandList(ind)%name == statementStruct%command) then
+               if (mapType > 0) then
+                   if (commandList(ind)%allowedMapType(maptype) .EQV. .FALSE.) then
+                       call buildError(errorText, groupNum, actionNum, 0, "commandNotAllowedOnMapType", statementStruct%command)
+                       return 
+                   end if 
+               end if 
+
                if (commandList(ind)%allowedMode /= at) then 
                    if (at == TRIGGER_MODE) then
                        call buildError(errorText, groupNum, actionNum, 0, "CommandNotAllowedForTriggers", statementStruct%command)
@@ -1886,16 +1893,17 @@ MODULE TriggerAction
         txt = txt(:kept)
     end subroutine
 
-    subroutine processGroupA(txt, errorText, groupNum)
+    subroutine processGroupA(txt, errorText, groupNum, maptype)
         character(:), allocatable, intent(in)    :: txt
         character(:), allocatable, intent(inout) :: errorText
         type(actionGroup)                        :: tempActionGroup
         integer(2), intent(in)                   :: groupNum 
         integer(8)                               :: counter, ind
+        integer(1)                               :: mapType
 
         tempActionGroup%name       = ""
       
-        call processActions(txt(1:len(txt) - 1), errorText, groupNum, tempActionGroup, .FALSE.)
+        call processActions(txt(1:len(txt) - 1), errorText, groupNum, tempActionGroup, .FALSE., maptype)
 
         if (errorText == "") then
             if (allocated(tempActionGroup%actionList) .EQV. .FALSE.) then         

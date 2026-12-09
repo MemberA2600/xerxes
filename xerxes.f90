@@ -257,10 +257,10 @@
                     call setSelection(MESSAGE%VALUE1 - ID_SELECT_NONE)
 
               CASE (ID_TRIGGERS)
-                    call triggerActionWindow(TRIGGER_MODE)
+                    call triggerActionWindow(TRIGGER_MODE, getMapTyp())
 
               CASE (ID_ACTIONS)
-                    call triggerActionWindow(ACTION_MODE)
+                    call triggerActionWindow(ACTION_MODE , getMapTyp())
 
 
           END SELECT 

@@ -131,6 +131,7 @@ MODULE engineConstants
                                         TYPE_FLOOR_DECORATION   = 5   ,& 
                                         TYPE_PLAYER_SPAWNER     = 6   ,& 
                                         TYPE_FOLLOWER_MAP       = 7   ,& 
+                                        TYPE_AREA               = 8   ,& 
 
                                         TYPE_COMMON_UNIT      = -128  ,&
                                         TYPE_BOOL             = -128  ,&
@@ -201,8 +202,6 @@ MODULE engineConstants
                               ACTION_TYPE_SETVALUE    = 5, &
                               ACTION_TYPE_MATH        = 6, &
                               ACTION_TYPE_DEBUG       = 7
-
-
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &
                                delimiterOrChar = "|", paramsOpenChar = "(", paramsCloseChar = ")", escapeChar = "\" 
