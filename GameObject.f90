@@ -21,10 +21,10 @@ MODULE GameObject
     logical               :: canKill, bullshit
     integer(1)            :: changedPage = 0
 
-    integer(2), parameter :: typeNum = 7, flyTypeNum = 3
+    integer(2), parameter :: typeNum = 8, flyTypeNum = 3
 
     character(NAME_MAX_LEN), dimension(typeNum ), parameter :: typeNames =  &
-                           (/ "floor", "playerMap", "tree", "weather", "floorDecoration", "playerSpawner", "followerMap" /)
+                           (/ "floor", "playerMap", "tree", "weather", "floorDecoration", "playerSpawner", "followerMap", "area" /)
 
     character(NAME_MAX_LEN), dimension(flyTypeNum), parameter :: flyTypeNames =  &
                            (/ "ground", "hovering", "flying" /)
@@ -82,6 +82,12 @@ MODULE GameObject
                     r = this%getSprite("wind") 
                 else
                     r = this%getSprite("normal") 
+                end if
+            case(TYPE_AREA)
+                if (current == "") then
+                    r = this%getSprite(sixColors(1))
+                else
+                    r = this%getSprite(current)
                 end if
             case(TYPE_PLAYER_MAP)
 9966            if (init .EQV. .TRUE.) then
@@ -245,7 +251,9 @@ MODULE GameObject
            case(TYPE_FOLLOWER_MAP) 
                 spriteNameListPointers(num)%spriteNameList => mapCharacterSpriteList 
            case(TYPE_TREE) 
-                spriteNameListPointers(num)%spriteNameList => twoSpriteList       
+                spriteNameListPointers(num)%spriteNameList => twoSpriteList    
+           case(TYPE_AREA) 
+                spriteNameListPointers(num)%spriteNameList => sixColors
            case default             
                 spriteNameListPointers(num)%spriteNameList => singleSpriteList 
 
@@ -744,10 +752,10 @@ MODULE GameObject
            if (typ == TYPE_EMPTY) then 
                select case(flag)
                case(COLLECT_LEFTOVERS)
-                    if (gameObjectList(num)%objtype == TYPE_TREE .OR. &
-                        gameObjectList(num)%objtype == TYPE_PLAYER_SPAWNER) then
-                        add = .TRUE.
-                    end if   
+                    if (gameObjectList(num)%objtype == TYPE_TREE           .OR. &
+                        gameObjectList(num)%objtype == TYPE_PLAYER_SPAWNER .OR. &
+                        gameObjectList(num)%objtype == TYPE_AREA                &
+                        ) add = .TRUE.
                end select
            end if 
 

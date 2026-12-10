@@ -189,3 +189,4 @@ tooManyNameForGroup => Zu Viele Name Für Gruppe
 paramIsNotCompare => Parameter ist kein Vergleichszeichen
 paramIsNotArithmetic => Parameter ist kein Rechenzeichen
 commandNotAllowedOnMapType => Befehl nich zulässig für Kartetyp
+area => Gebiet

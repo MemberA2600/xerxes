@@ -369,7 +369,7 @@ MODULE ImageFactory
 
     subroutine addToScreenBuffer(this, frameNum, bufferNum, x, y, filter)
         class(imageFile), intent(inout) :: this
-        integer(2)                      :: frameNum, bufferNum, x, y, filter
+        integer(2)                      :: frameNum, bufferNum, x, y, filterIn, filter
         integer(2)                      :: xPix, yPix, color, xOnBuff, yOnBuff, div
         integer(2), dimension(3)        :: rgb        
 

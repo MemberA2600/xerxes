@@ -180,7 +180,9 @@ MODULE engineConstants
 
     CHARACTER(NAME_MAX_LEN), parameter :: firstMap = "TerrainX"
 
-    character(NAME_MAX_LEN), dimension(2) , target :: twoSpriteList       = (/ "normal", "wind"/)
+    character(NAME_MAX_LEN), dimension(2) , target :: twoSpriteList = (/ "normal", "wind"/)
+    character(NAME_MAX_LEN), dimension(6) , target :: sixColors     = (/ "color1", "color2", "color3", "color4", "color5", "color6"/)
+
     character(2), dimension(8), parameter :: directions = (/ &
     "N ", "NW", "W ", "SW", "S ", "SE", "E ", "NE" /)    
 

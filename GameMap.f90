@@ -106,6 +106,8 @@ MODULE GameMap
          character(NAME_MAX_LEN), dimension(:), allocatable :: followers
     end type
 
+    real                                        :: waitMulti 
+
     type(backUpData) :: backup
 
     contains
@@ -279,6 +281,15 @@ MODULE GameMap
 !
 
     subroutine initMapTimer()
+        integer(2), dimension(4)        :: window
+        real                            :: xMulti, yMulti        
+
+        window = getWindowDim()
+
+        xMulti = real(standards(7, 1)) / real(window (1))
+        yMulti = real(standards(7, 2)) / real(window (2))
+        
+        waitMulti = (xMulti + yMulti) / 2 * 1.10
 
         call timerC%timerStart(PERFECT_WAIT)
 
@@ -334,7 +345,8 @@ MODULE GameMap
    
            autoSpawnerName       = "" 
            spawnPlayerName       = ""
-
+           lastNum               = 1 
+           waitMulti             = 1
        else 
            CALL WDialogPutString(ID_MAP_BASICSETTINGS_Cancel, getWordInCurrentLang("cancel")) 
            defaultFloor          = layerBlocks(LAYER_BACKGROUND)%pozList(1)%name
@@ -1202,7 +1214,7 @@ MODULE GameMap
                                             selectedUnit%xw - selectedUnit%x     + 2, &
                                             selectedUnit%yh - selectedUnit%y     + 2, &
                                             changeRGB(COLOR_GREEN,                                    &
-                                            flashing(lastNum), flashing(lastNum), flashing(lastNum)), & 
+                                            flashing(lastNum / waitMulti), flashing(lastNum / waitMulti), flashing(lastNum / waitMulti)), & 
                                             LAYER_FOREGROUND, .FALSE., 1)
                         call buffer2Real()
                         if (deleted()) then
@@ -1245,7 +1257,7 @@ MODULE GameMap
             call timerC%timerRestart()  
             lastNum = lastNum + 1
             
-            if (lastNum > 8) lastNum = 1 
+            if (lastNum > (9 * waitMulti)-1 ) lastNum = 1 
         end if
     end subroutine     
 
@@ -1812,7 +1824,7 @@ MODULE GameMap
 
       ! x, y, w, h, c, b, fill, s   
         call drawRectangle(x - s, y - s, img%img%width + (s*2), img%img%height + (s*2), changeRGB(c, &
-                           flashing(lastNum), flashing(lastNum), flashing(lastNum)), &
+                           flashing(lastNum / waitMulti ), flashing(lastNum / waitMulti ), flashing(lastNum / waitMulti )), &
                            LAYER_FOREGROUND, .FALSE., s)
 
     end subroutine

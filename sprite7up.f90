@@ -553,6 +553,10 @@ MODULE sprite7up
             end if
         end if
 
+        if (typ == TYPE_PLAYER_SPAWNER .OR. &
+            typ == TYPE_AREA                &
+            ) filter = NO_FILTER
+
         if (b == LAYER_PLAYGROUND) then
             if (fly > 0) then
                 call this%imageF%addToScreenBuffer(this%spriteI, b - 1, &
@@ -1095,6 +1099,8 @@ MODULE sprite7up
                  hitBoxTyp = FULL
              case(TYPE_PLAYER_SPAWNER)
                  hitBoxTyp = FULL
+             case(TYPE_AREA)
+                 hitBoxTyp = FULL
              case default 
                  hitBoxTyp = BOTTOM
 
@@ -1362,7 +1368,9 @@ MODULE sprite7up
 
            do ind = 1, layerBlocks(n)%nextIndexP, 1 
               if (mapEditorActive .EQV. .FALSE.) then  
-                  if (layerBlocks(n)%pozList(ind)%typFlag == TYPE_PLAYER_SPAWNER) cycle  
+                  if (layerBlocks(n)%pozList(ind)%typFlag == TYPE_PLAYER_SPAWNER .OR. &
+                      layerBlocks(n)%pozList(ind)%typFlag == TYPE_AREA                & 
+                                                                                      ) cycle  
               end if
 
               sInd = layerBlocks(n)%pozList(ind)%ind  

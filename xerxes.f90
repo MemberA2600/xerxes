@@ -58,6 +58,7 @@
 !
 
       inquire(file="xerxes.f90", exist=editMode)
+      !editmode = .FALSE.  
       if (editMode .EQV. .FALSE.) call WMenuSetState(ID_DEV, ItemEnabled, 0)  
 
       CALL setCWD() 
@@ -154,7 +155,6 @@
      call loadConfig()
      call setMenuLabels()
 
-     call playTIAbyName("StartUp", 0)  
      !call displayDebugNum(getSpeed())
      currMon = getLastOK()
 !
@@ -163,8 +163,15 @@
       DO                                 ! Loop until user terminates
         if (firstTime) then
            if (allOpened()) then 
-               if (editMode .EQV. .TRUE.) call WMenuSetState(ID_DEV, ItemEnabled, 1)  
+               if (editMode .EQV. .TRUE.) then
+                   if (editMode) call playTIAbyName("StartUp", 0)  
+                   call WMenuSetState(ID_DEV, ItemEnabled, 1)  
+               else             
+                   call loadMapByNameAndRunIt(firstMap)
+               end if 
                call WMenuSetState(ID_SoundInput, ItemEnabled, 1)  
+
+           firstTime = .FALSE. 
            end if
         END IF  
         
@@ -193,6 +200,7 @@
               CASE (ID_320x240:ID_2048x1536)  
                     call setScreenSize(MESSAGE%VALUE1) 
                     call saveConfig()  
+                    call initMapTimer()
               CASE (ID_SPEED)  
                     call setSpeedScreen(editMode) 
                     call saveConfig()               

@@ -191,3 +191,4 @@ paramIsNotArithmetic => A Paraméter nem egy Aritmetikai Jel
 inActionsCallNotAllowed => Eseményeknél a 'Call' Nem Engedélyezett
 inTriggerOnlyCallAllowed => Feltételeknél csak a 'Call' Engedélyezett 
 commandNotAllowedOnMapType => Parancs Ezen Pályatípuson Nem Megengedett
+area => Zóna
