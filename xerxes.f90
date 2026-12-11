@@ -35,20 +35,21 @@
       USE gameObject  
       USE gameMap  
       USE triggerAction  
+      USE areas
 
       IMPLICIT NONE
 !
 ! Declare variables to be returned by WMessage
 !
-      INTEGER                        :: ITYPE
-      TYPE(WIN_MESSAGE)              :: MESSAGE
-      INTEGER(KIND=2), DIMENSION (2) :: scr
-      LOGICAL                        :: editMode, mapEditorActive = .FALSE., firstTime = .TRUE.
-      CHARACTER(20)                  :: msgString
-      INTEGER                        :: intDummy, beepF
-      integer(1)                     :: currMon, lastMon
-        
-      CHARACTER(1)                   :: txtDummy  
+      INTEGER                                            :: ITYPE
+      TYPE(WIN_MESSAGE)                                  :: MESSAGE
+      INTEGER(KIND=2), DIMENSION (2)                     :: scr
+      LOGICAL                                            :: editMode, mapEditorActive = .FALSE., firstTime = .TRUE.
+      CHARACTER(20)                                      :: msgString
+      INTEGER                                            :: intDummy, beepF
+      integer(1)                                         :: currMon, lastMon
+      CHARACTER(NAME_MAX_LEN), dimension(:), allocatable :: list  
+      CHARACTER(1)                                       :: txtDummy  
 
       !INTEGER(2), dimension(:), allocatable :: tiaTestData  
       !TYPE(TIASfx)                          :: tester  
@@ -269,8 +270,9 @@
 
               CASE (ID_ACTIONS)
                     call triggerActionWindow(ACTION_MODE , getMapTyp())
-
-
+              CASE (ID_AREASETTER)
+                    call getAllActionNames(list)
+                    call areaSetterWindow(list)
           END SELECT 
 
           CASE (CloseRequest)            ! Close window (e.g. Alt/F4)
@@ -339,6 +341,7 @@
             call WMenuSetString(ID_SAVEMAP          , trim(getWordInCurrentLang( "mapSave"            )))
             call WMenuSetString(ID_TRIGGERS         , trim(getWordInCurrentLang( "manageTriggers"     )))
             call WMenuSetString(ID_ACTIONS          , trim(getWordInCurrentLang( "manageActions"      )))
+            call WMenuSetString(ID_AREASETTER       , trim(getWordInCurrentLang( "areaSetter"         )))
 
       end subroutine  
 
@@ -458,6 +461,8 @@
                 call UnitAdderCheck()
             case(IDD_TRIGGERS)
                 call triggerActionLoop()
+            case(IDD_AREA_SETTER)
+                call areaSetterLoop()
             case default
                 if (isItaUnitSettingsDialog()) call getUnitNameDialogLoop()
             end select

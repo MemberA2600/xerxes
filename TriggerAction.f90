@@ -11,6 +11,7 @@ MODULE TriggerAction
     USE dict
     USE gameobject
     USE sprite7up
+    USE areas
 
     implicit none
     
@@ -21,7 +22,8 @@ MODULE TriggerAction
                                        actionText, triggerText, strToNum, compile, &
                                        initMapVars, deleteMapVar, setMapVarAsInt, setMapVarAsChar, &
                                        getMapVarAsInt, getMapVarAsChar, getAllVariableNames, setMapVarAsBool, &
-                                       getMapVarAsBool, getTyps, boolToIntStr, getOneMapOnlySettings, typText
+                                       getMapVarAsBool, getTyps, boolToIntStr, getOneMapOnlySettings, typText, &
+                                       getAllActionNames 
   
 
     character(:), allocatable, target                        :: actionText, triggerText
@@ -644,6 +646,8 @@ MODULE TriggerAction
        else 
            call WDialogGetStringA(IDF_Code, actionText) 
        end if
+
+       call compile(.FALSE., mapType) 
 
        if (change) then 
            actionOrTrigger = 1 - actionOrTrigger 
@@ -1761,6 +1765,7 @@ MODULE TriggerAction
         character(NAME_MAX_LEN), dimension(:), allocatable :: list
         integer(4)                                         :: num
 
+
         if (allocated(list)) then
           deallocate(list, stat = rc)   
             if (rc /= 0) call displayDebug("Failed to deallocate list of collected names of Names!")
@@ -1769,12 +1774,11 @@ MODULE TriggerAction
         if (allocated(actions)) then
             allocate(list(size(actions)), stat = rc)   
             if (rc /= 0) call displayDebug("Failed to allocate list of collected names of Names!")  
-    
+       
             do num = 1 , size(actions), 1
                list(num) = actions(num)%name  
             end do
         end if
-            
     end subroutine 
 
     subroutine fetchAllSetVarsToMapVars(list)

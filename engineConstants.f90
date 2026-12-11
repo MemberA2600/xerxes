@@ -18,6 +18,7 @@ MODULE engineConstants
     integer                       :: PERFECT_WAIT = 5000
     integer(1)                    :: speedUpConst = 30   
 
+    integer(2), parameter         :: NOTHING_SELECTED = -999
     integer(1), parameter         :: TRIGGER_MODE = 0, ACTION_MODE = 1, ALL_MODE = -1
 
     integer(1), parameter         :: layerNum          = 6, &      
@@ -169,7 +170,8 @@ MODULE engineConstants
                                           map_default     = "Memorable Map            ", &
                                           trigger_default = "Terror Trigger           ", &
                                           action_default  = "Agressive Action         ", &
-                                          EMPTY_NAME   = "                         "
+                                          area_default    = "Arrogant Area            ", &  
+                                          EMPTY_NAME      = "                         "
        
      
     character(NAME_MAX_LEN), dimension(1) , target :: singleSpriteList       = (/ "default" /)

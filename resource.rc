@@ -8,20 +8,20 @@
 //
 // Winteracter resource script
 //
-// Modified : 21/nov./2026 07:59:44
+// Modified : 11/dec./2026 14:46:39
 //
 ///////////////////////////////////////////////////
 //
 // Number of resources
 //
 //*WN* NMENU       1
-//*WN* NITEM       40
-//*WN* NDIALOG     13
-//*WN* NFIELD      184
+//*WN* NITEM       41
+//*WN* NDIALOG     15
+//*WN* NFIELD      204
 //*WN* NTOOLBAR    0
 //*WN* NTOOLTIP    0
 //*WN* NIMAGE      1
-//*WN* NIDENTIFIER 245
+//*WN* NIDENTIFIER 266
 //*WN* NINCLUDE    0
 //*WN* NOPTROW     0
 ///////////////////////////////////////////////////
@@ -269,6 +269,27 @@
 #define IDF_Errors                       1179
 #define IDF_Error_L                      1180
 #define ID_TriggerChange                 1201
+#define ID_UnitNameRoll                  1181
+#define IDD_UNIT_SETTINGS_AREA            115
+#define IDF_AREA_NAME_L                  1182
+#define IDD_AREA_SETTER                   116
+#define ID_Area_Name                     1183
+#define ID_AreaOK                        1184
+#define IDF_AREA_CALL_L                  1185
+#define IDF_AREA_CALL                    1186
+#define IDF_AFTER_ENTER_L                1187
+#define IDF_AREA_RADIO1                  1188
+#define IDF_AREA_SELECTED_L              1189
+#define IDF_AREA_SELECTED                1190
+#define ID_AreaAdd                       1191
+#define ID_AreaClear                     1192
+#define IDF_AREA_RADIO2                  1193
+#define IDF_AREA_SECONDS                 1194
+#define IDF_AREA_SECONDS_L               1195
+#define ID_AREASETTER                   40041
+#define ID_AreaDelete                    1196
+#define IDF_AREA_COLOR_L                 1197
+#define IDF_AREA_COLOR                   1198
 
 ///////////////////////////////////////////////////
 //
@@ -675,6 +696,62 @@ BEGIN
   CONTROL "Errors:",IDF_Error_L,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,19,291,40,8
 END
 
+IDD_UNIT_SETTINGS_AREA DIALOG 0,0,199,44
+STYLE WS_POPUP | WS_BORDER | WS_DLGFRAME | WS_SYSMENU | DS_3DLOOK | DS_MODALFRAME
+FONT 8, "MS Shell Dlg"
+CAPTION "Unit Settings"
+BEGIN
+  CONTROL "OK",ID_UnitOK,"BUTTON",WS_CHILD | WS_VISIBLE | WS_DISABLED | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,74,23,45,14
+  CONTROL "Unit Name:",IDF_UNIT_NAME,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,6,7,64,8
+  CONTROL "",ID_UnitNameRoll,"COMBOBOX",WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_GROUP | WS_TABSTOP | CBS_DROPDOWN | CBS_HASSTRINGS,75,5,113,30
+END
+
+IDD_UNIT_SETTINGS_AREA RCDATA
+BEGIN
+"[Menus] \n"
+,0
+END
+
+IDD_AREA_SETTER DIALOG 0,0,199,164
+STYLE WS_POPUP | WS_BORDER | WS_DLGFRAME | WS_SYSMENU | DS_3DLOOK | DS_MODALFRAME
+FONT 8, "MS Shell Dlg"
+CAPTION "Area Setter"
+BEGIN
+  CONTROL "Arrogant Area",ID_Area_Name,"EDIT",WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_LEFT,74,35,110,14
+  CONTROL "OK",ID_AreaOK,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,74,143,45,14
+  CONTROL "Area Name:",IDF_AREA_NAME_L,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,6,39,64,9
+  CONTROL "Call Action:",IDF_AREA_CALL_L,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,11,82,77,12
+  CONTROL "",IDF_AREA_CALL,"COMBOBOX",WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_GROUP | WS_TABSTOP | CBS_DROPDOWN | CBS_HASSTRINGS,92,82,85,17
+  CONTROL "After Enter",IDF_AFTER_ENTER_L,"BUTTON",WS_CHILD | WS_VISIBLE | WS_GROUP | BS_GROUPBOX | BS_TEXT | BS_LEFT,6,68,180,63
+  CONTROL "Selected Area:",IDF_AREA_SELECTED_L,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,6,6,64,8
+  CONTROL "",IDF_AREA_SELECTED,"COMBOBOX",WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_GROUP | WS_TABSTOP | CBS_DROPDOWN | CBS_HASSTRINGS,74,3,110,17
+  CONTROL "Add",ID_AreaAdd,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,12,19,55,14
+  CONTROL "Clear",ID_AreaClear,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,69,19,55,14
+  CONTROL "0",IDF_AREA_SECONDS,"INTEGERSPIN",WS_CHILD | WS_VISIBLE | WS_BORDER | WS_GROUP | WS_TABSTOP | ES_LEFT | ES_RIGHT | ES_MULTILINE,87,113,36,14
+  CONTROL "seconds",IDF_AREA_SECONDS_L,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,130,116,47,8
+  CONTROL "Delete",ID_AreaDelete,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,127,19,55,14
+  CONTROL "Area Color:",IDF_AREA_COLOR_L,"STATIC",WS_CHILD | WS_VISIBLE | WS_GROUP | SS_LEFT,6,54,64,9
+  CONTROL "1",IDF_AREA_COLOR,"INTEGERSPIN",WS_CHILD | WS_VISIBLE | WS_BORDER | WS_GROUP | WS_TABSTOP | ES_LEFT | ES_RIGHT | ES_MULTILINE,74,51,36,14
+  CONTROL "Delete",IDF_AREA_RADIO1,"BUTTON",WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_AUTORADIOBUTTON | BS_TEXT,12,96,70,14
+  CONTROL "Cooldown:",IDF_AREA_RADIO2,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON | BS_TEXT,12,113,70,14
+END
+
+IDD_AREA_SETTER RCDATA
+BEGIN
+"[Checks] \n"
+"1188 1 \n"
+"1193 0 \n"
+"[Menus] \n"
+"[Ranges] \n"
+"1194 0 32000 \n"
+"1198 1 6 \n"
+"[Lengths] \n"
+"1183 25 \n"
+"1186 25 \n"
+"1190 25 \n"
+,0
+END
+
 ///////////////////////////////////////////////////
 //
 // Menus
@@ -727,6 +804,7 @@ BEGIN
       MENUITEM "Select Unit",ID_SELECT_UNIT
     END
     MENUITEM "Add Unit",ID_ADD_UNIT
+    MENUITEM "Area Setter",ID_AREASETTER
     MENUITEM "Manage Triggers",ID_TRIGGERS
     MENUITEM "Manage Actions",ID_ACTIONS
     MENUITEM "Load Map",ID_LoadMap
@@ -768,4 +846,4 @@ icon1 ICON DISCARDABLE "program.ico"
 //*WI* FILENAME    resid.f90
 //*WI* FMODNAME    RESID
 //*WI* LASTTYPE    2
-//*WI* LASTRES     13
+//*WI* LASTRES     15

@@ -17,7 +17,8 @@ MODULE GameMap
     USE KERNEL32, WinSleep => Sleep
     USE adlib
     USE TriggerAction
-    
+    USE areas
+
     implicit none
 
     private
@@ -1236,7 +1237,9 @@ MODULE GameMap
                              if (selectedUnit%objectD%triggerable .EQV. .TRUE.) then
                                  select case(selectedUnit%objectD%objType)
                                  case(TYPE_PLAYER_SPAWNER)   
-                                      call getUnitNameDialog(IDD_UNIT_SETTINGS_P_SPAWNER)  
+                                      call getUnitNameDialog(IDD_UNIT_SETTINGS_P_SPAWNER) 
+                                 case(TYPE_AREA)   
+                                      call getUnitNameDialog(IDD_UNIT_SETTINGS_AREA) 
                                  case default   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_NAME_ONLY)  
                                  end select   
@@ -1593,11 +1596,11 @@ MODULE GameMap
         CALL WDialogTitle(getWordInCurrentLang("unitSettings")) 
 
         CALL WDialogPutString(IDF_UNIT_NAME, getWordInCurrentLang("unitName")) 
-        CALL WDialogPutString(ID_UnitName  , unitName) 
         CALL WDialogPutString(ID_UNITOK    , getWordInCurrentLang("ok")) 
 
         select case(dialogNum)
-        case (IDD_UNIT_SETTINGS_P_SPAWNER) 
+        case (IDD_UNIT_SETTINGS_P_SPAWNER)
+              CALL WDialogPutString(ID_UnitName  , unitName) 
               call getUnitNames(playerList, TYPE_PLAYER_MAP, COLLECT_NORMAL) 
               call wDialogPutMenu(IDF_AUTOSPAWN            , playerList, size(playerList), 0)  
               CALL WDialogPutString(ID_UNITClear           , getWordInCurrentLang("clear")) 
@@ -1611,6 +1614,10 @@ MODULE GameMap
                      end if   
                   end do    
               end if  
+        case (IDD_UNIT_SETTINGS_AREA) 
+
+        case default
+              CALL WDialogPutString(ID_UnitName  , unitName) 
         end select     
 
         do
@@ -1628,16 +1635,18 @@ MODULE GameMap
                      select case(dialogNum)
                      case (IDD_UNIT_SETTINGS_P_SPAWNER) 
                           call WDialogPutOption(IDF_AUTOSPAWN, 0) 
+                     case (IDD_UNIT_SETTINGS_AREA) 
+
                      end select     
                   END SELECT
               end if
-        end do 
-
-        CALL WDialogGetString(ID_UnitName, unitName)
-        selectedUnit%name = unitName    
+        end do   
 
         select case(dialogNum)
         case (IDD_UNIT_SETTINGS_P_SPAWNER) 
+              CALL WDialogGetString(ID_UnitName, unitName)
+              selectedUnit%name = unitName 
+
               call WDialogGetMenu(IDF_AUTOSPAWN, num)
               if (num > 0) then
                   autoSpawnerName = unitName  
@@ -1648,6 +1657,11 @@ MODULE GameMap
                       spawnPlayerName = ""                      
                   end if    
               end if  
+        case (IDD_UNIT_SETTINGS_AREA) 
+
+        case default
+              CALL WDialogGetString(ID_UnitName, unitName)
+              selectedUnit%name = unitName 
         end select     
 
         canKill = .TRUE.
@@ -1657,7 +1671,8 @@ MODULE GameMap
     function isItaUnitSettingsDialog() result(r)
         logical :: r
 
-        r = (WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_NAME_ONLY          .OR. &                  
+        r = (WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_NAME_ONLY          .OR. & 
+             WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_AREA               .OR. &                 
              WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_P_SPAWNER )
    
     end function    
@@ -2228,6 +2243,7 @@ MODULE GameMap
         call movementIdle%timerStart(PERFECT_WAIT * 6)
 
         call runTriggers(.TRUE.)
+        if (playerOnMapName == "" .AND. currentMap%typ /= MAP_WATCHING) call displayDebug("No Player Unit set!")
 
     end subroutine 
 
@@ -2368,6 +2384,7 @@ MODULE GameMap
 
         call setSize(currentMap%width, currentMap%height) 
         call DROPALLUNITS() 
+        call dropAreas()
 
         currentMap%typ = d(offset)
         offset = offset + 1
