@@ -1921,10 +1921,11 @@ MODULE GameMap
     end subroutine
 
     subroutine saveMap()
-        integer(1)                            :: rc
+        integer(1)                            :: rc, temp
         character(MAX_PATH_LEN)               :: fname
         integer(2), dimension(:), allocatable :: fullD
-        integer(8)                            :: siz, ind, ind2, numOfUnits, sizT, sizA                                   
+        integer(8)                            :: siz, ind, ind2, numOfUnits, sizT, sizA
+        integer                               :: areaCount                                   
 
         fname = FileDialog("map\", .TRUE., "xxm ")  
 
@@ -2007,6 +2008,28 @@ MODULE GameMap
 
       siz = siz + 8 + sizT + 8 + sizA
           
+      !
+      ! 4 BYTES: Size of AreaList
+      ! For every item:     
+      ! -- 1 BYTE : Size of Area Name
+      ! -- X BYTES: Name of Area
+      ! -- 1 BYTE : Size of Action Name
+      ! -- X BYTES: Name of Action (if it is present)
+      ! -- 2 BYTES: cooldown
+      ! -- 1 BYTE : color / delete
+      !
+
+      siz = siz + 4
+      areaCount = 0
+
+      if (allocated(areaList)) then
+          do ind = 1, size(areaList), 1
+             if (areaList(ind)%name == "") cycle
+             areaCount = areaCount + 1
+             siz = siz + 1 + len_trim(areaList(ind)%name) + 1 + len_trim(areaList(ind)%action) + 2 + 1 
+          end do    
+      end if    
+
       allocate(fullD(siz), stat = rc)  
       if (rc /= 0) call displayDebug("Failed to allocate bytes for saving the Map!")  
 
@@ -2069,6 +2092,26 @@ MODULE GameMap
           ind = ind + sizA    
       end if   
 
+      call WriteInt4ToData(fullD, ind, areaCount)  
+ 
+      if (allocated(areaList)) then   
+          do ind2 = 1, size(areaList), 1
+             if (areaList(ind2)%name == "") cycle
+             call putName(fullD, ind, trim(areaList(ind2)%name))
+             call putName(fullD, ind, trim(areaList(ind2)%action))
+    
+             if (areaList(ind2)%delete) then
+                call WriteInt2ToData(fullD, ind, -32768)         
+             else
+                call WriteInt2ToData(fullD, ind, areaList(ind2)%coolDown)         
+             end if
+       
+             fullD(ind) = areaList(ind2)%color 
+             ind = ind + 1
+    
+          end do    
+      end if
+  
       call writeBin2File(fname, fullD, .TRUE., .TRUE.)
 
     end subroutine
@@ -2346,11 +2389,11 @@ MODULE GameMap
         integer(2), dimension(:), allocatable  :: d
         character(4)                           :: headerTyp
         integer(2)                             :: nameLen, nameLen2
-        integer(8)                             :: siz, offset, sizT, sizA
+        integer(8)                             :: siz, offset, sizT, sizA, temp
         integer(1)                             :: stat
         logical                                :: addCwd
-        integer(4)                             :: numOfUnits, x, y
-        character(MAX_PATH_LEN)                :: uName, oName
+        integer(4)                             :: numOfUnits, x, y, numOfAll, num
+        character(MAX_PATH_LEN)                :: uName, oName, areaName, actionName 
         logical                                :: dbg = .FALSE.
 
         if (addCwd) then
@@ -2448,6 +2491,23 @@ MODULE GameMap
         if (sizA > 0) then
             actionText = readLongText(d, sizA, offset)
         end if
+
+        numOfAll = ReadInt4FromData(d, offset)
+        call dropAreas()
+
+        do num = 1, numOfAll, 1
+           call getName(d, offset, nameLen, areaName)
+           call getName(d, offset, nameLen, actionName )
+
+           temp = ReadInt2FromData(d, offset)
+           if (temp == -32768) then
+              temp = addNewArea(areaName, actionName, 0   , .TRUE. , d(offset), NOTHING_SELECTED)  
+           else 
+              temp = addNewArea(areaName, actionName, temp, .FALSE., d(offset), NOTHING_SELECTED)  
+           end if  
+           offset = offset + 1   
+
+        end do        
 
         call compile(.FALSE., currentMap%typ)
 

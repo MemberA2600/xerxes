@@ -11,7 +11,8 @@ MODULE Areas
    IMPLICIT NONE
 
    PRIVATE
-   PUBLIC        :: areaSetterWindow, areaSetterLoop, addNewArea, dropAreas, getAreaNames,getAreaByName
+   PUBLIC        :: areaSetterWindow, areaSetterLoop, addNewArea, dropAreas, getAreaNames, getAreaByName, areaList
+                    
 
    logical                      :: canKill = .FALSE., stopThis = .FALSE.
    integer                      :: selectedArea, selectedCall, selectedColor, deleteCoolDown, seconds, selectedAreaOld
@@ -31,6 +32,41 @@ MODULE Areas
 
    contains 
  
+   subroutine deleteSelectedArea()
+        integer          :: num
+
+        if (selectedArea == NOTHING_SELECTED)  return
+        if (allocated(areaList) .EQV. .FALSE.) return
+        if (size(areaList) == 0)               return
+        if (selectedArea > size(areaList))     return
+        
+        if (selectedArea < size(areaList)) then
+            do num = selectedArea + 1, size(areaList), 1
+               areaList(num - 1) = areaList(num) 
+            end do
+            if (areaList(selectedArea)%name == "") selectedArea = selectedArea - 1
+        else
+            selectedArea = selectedArea - 1
+        end if
+
+        call initFromTo(size(areaList), size(areaList))
+        call getAreaNames(areaNames)
+        call WDialogPutMenu(IDF_AREA_SELECTED, areaNames, size(areaNames), 0)
+
+        if (selectedArea == 0 .OR. selectedArea > size(areaNames)) then
+            selectedArea =  NOTHING_SELECTED
+            call setDefaults()
+        else
+            if (areaList(selectedArea)%name == "") then
+                selectedArea =  NOTHING_SELECTED
+                call setDefaults()
+            else
+                call selectArea(selectedArea)
+            end if
+        end if
+
+   end subroutine  
+
    subroutine dropAreas()
         integer(1)              :: rc
 
@@ -103,11 +139,19 @@ MODULE Areas
        if (allocated(actionList)) call wDialogPutMenu(IDF_AREA_CALL, actionList, size(actionList), 0)  
 
        call getAreaNames(areaNames) 
-       if (allocated(areaNames)) call wDialogPutMenu(IDF_AREA_SELECTED, areaNames, size(areaNames), 0)  
 
-       selectedAreaOld = NOTHING_SELECTED 
-       CALL setDefaults() 
-       CALL setFields() 
+       if (allocated(areaNames)) then
+           call wDialogPutMenu(IDF_AREA_SELECTED, areaNames, size(areaNames), 0)  
+           selectedAreaOld = 1 
+           selectedArea    = 1 
+
+           call selectArea(1) 
+           CALL setFields()
+       else 
+           selectedAreaOld = NOTHING_SELECTED 
+           CALL setDefaults() 
+           CALL setFields() 
+       end if 
 
        do
           CALL WDialogSelect(IDD_Area_Setter)
@@ -116,6 +160,8 @@ MODULE Areas
           if (WinfoDialog(CurrentDialog) == IDD_Area_Setter) then 
               SELECT CASE (WinfoDialog(ExitButton))  
                   CASE(ExitField) 
+                     EXIT
+                  CASE(ID_AreaOK) 
                      EXIT
                   CASE(ID_AreaAdd)
                      stopThis = .TRUE.   
@@ -131,7 +177,7 @@ MODULE Areas
 
                   CASE(ID_AreaDelete)
                      stopThis = .TRUE.   
-                     call setDefaults()
+                     call deleteSelectedArea()
                      CALL setFields() 
                      stopThis = .FALSE.   
 
@@ -314,10 +360,13 @@ MODULE Areas
 
    subroutine selectArea(num)
        integer        :: num 
+
        selectedAreaOld = selectedArea     
 
+       if (areaList(num)%name == "") return 
+
        call wDialogPutMenu(IDF_AREA_SELECTED, areaNames, size(areaNames), num)
-    
+
        selectedArea    = num
        selectedCall    = getActionNum(areaList(num)%action)
        selectedColor   = areaList(num)%color 
@@ -396,9 +445,9 @@ MODULE Areas
             CALL WDialogGetInteger    (IDF_AREA_SECONDS , secondsTemp)  
 
             if (selectedArea   /= selectedAreaTemp) then
-                if ((stopThis .EQV. .FALSE.) .AND. selectedAreaOld /= selectedAreaTemp .AND. selectedAreaTemp /= NOTHING_SELECTED) then
-                    !call displayDebugNumTXT("was", selectedArea)
-                    !call displayDebugNumTXT("set", selectedAreaTemp)
+                if (selectedAreaTemp /= NOTHING_SELECTED .AND. (stopThis .EQV. .FALSE.) .AND. &
+                    (selectedArea /= NOTHING_SELECTED     .OR. &
+                     selectedAreaOld /= selectedAreaTemp)) then                    
     
                     if (selectedAreaTemp == NOTHING_SELECTED) then
                         call setDefaults()
