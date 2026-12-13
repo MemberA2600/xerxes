@@ -22,6 +22,7 @@ MODULE wavePlayer
               stopMusic, playMusicInit, wavFeedBuffer, playMusic, anySFXPlaying, isMusicPlaying, &
               openAllOuts, closeAllOuts, allOpened  
 
+    logical, parameter                      :: printRoutineNames = .FALSE.                                                  
     integer, parameter                      :: RATE = 44100
     integer, parameter                      :: NUMBER_OF_EFFECTS = 4
     logical                                 :: manualMode 
@@ -80,6 +81,7 @@ MODULE wavePlayer
     function allOpened() result(r)
         logical            :: r
         integer(1)         :: ind
+        if (printRoutineNames) call writeOutDebug("allOpened")
 
         r = .TRUE.
 
@@ -96,6 +98,7 @@ MODULE wavePlayer
 
     subroutine openAllOuts()
         integer(1)         :: ind
+        if (printRoutineNames) call writeOutDebug("openAllOuts")
 
         do ind = 1, NUMBER_OF_EFFECTS, 1   
            call effects(ind)%openOut(.FALSE.)  
@@ -106,6 +109,7 @@ MODULE wavePlayer
 
     subroutine closeAllOuts()
         integer(1)         :: ind, rc
+        if (printRoutineNames) call writeOutDebug("closeAllOuts")
 
         do ind = 1, NUMBER_OF_EFFECTS, 1   
            call effects(ind)%closeOut() 
@@ -123,10 +127,9 @@ MODULE wavePlayer
 
     end subroutine
 
-
-
     function isMusicPlaying() result(r)
         logical         :: r
+        if (printRoutineNames) call writeOutDebug("isMusicPlaying")
 
         r = (musicChunkWaiting .EQV. .TRUE. .OR. musicLastChunk .EQV. .TRUE. .OR. &
              musicFirstChunk   .EQV. .TRUE.) .AND. (isChipPlaying()  .EQV. .FALSE.)
@@ -136,6 +139,7 @@ MODULE wavePlayer
     function anySFXPlaying() result(r)
         logical         :: r
         integer         :: ind
+        if (printRoutineNames) call writeOutDebug("anySFXPlaying")
 
         r = .FALSE.
 
@@ -161,6 +165,7 @@ MODULE wavePlayer
 
     subroutine soundChannelLoop()
         integer         :: ind
+        if (printRoutineNames) call writeOutDebug("soundChannelLoop")
 
         do ind = 1, NUMBER_OF_EFFECTS, 1
            if (effects(ind)%playing       .EQV. .FALSE.) then
@@ -176,6 +181,7 @@ MODULE wavePlayer
     subroutine addWaveToChannel(d)
         integer(2), dimension(:), allocatable :: d
         integer         :: ind
+        if (printRoutineNames) call writeOutDebug("addWaveToChannel")
 
         do ind = 1, NUMBER_OF_EFFECTS, 1
            if (effects(ind)%canPlayNext("1") .EQV. .TRUE.) then
@@ -190,7 +196,9 @@ MODULE wavePlayer
 
     subroutine initWavChannels()
         integer           :: ind
+        if (printRoutineNames) call writeOutDebug("initWavChannels")
             
+
         do ind = 1, NUMBER_OF_EFFECTS, 1
            call effects(ind)%initChannel(0) 
         end do
@@ -204,6 +212,7 @@ MODULE wavePlayer
 
     function musicState() result(state)
         integer(1)        :: state
+        if (printRoutineNames) call writeOutDebug("musicState")
 
         state = 0
         if (musicChunkWaiting .EQV. .TRUE.) state = 1
@@ -213,10 +222,14 @@ MODULE wavePlayer
 
     subroutine stopChannel(n)
         integer :: n
+        if (printRoutineNames) call writeOutDebug("stopChannel")
+
         call effects(n)%stopPlaying()
     end subroutine
 
     subroutine stopMusic()
+        if (printRoutineNames) call writeOutDebug("stopMusic")
+
         if (isMusicPlaying() .EQV. .TRUE.)  then
             if (getLptMode() .EQV. .FALSE.) then
                 call pauseWavePlayer(.TRUE.)
@@ -237,6 +250,8 @@ MODULE wavePlayer
     end subroutine
 
     subroutine testSine()
+        if (printRoutineNames) call writeOutDebug("testSine")
+
         call effects(1)%testSineWave()
         call effects(1)%playWav()
     end subroutine
@@ -249,6 +264,7 @@ MODULE wavePlayer
         class(WaveChannel), intent(inout) :: this
         character                         :: c             
         logical                           :: rc
+        if (printRoutineNames) call writeOutDebug("canPlayNext")
 
         !call displayDebug(c)
         rc = this%timer%TimerEnded()
@@ -263,6 +279,7 @@ MODULE wavePlayer
         integer(8)            :: stat
         !character(40)         :: test
         integer               :: cNum
+        if (printRoutineNames) call writeOutDebug("loadWaveFile")
 
         fname = FileDialog("", .FALSE., "wave") 
         if (fname /= "") then  
@@ -329,6 +346,7 @@ MODULE wavePlayer
         integer(8)                            :: s
         integer(4)                            :: ind
         !character(40)                         :: t
+        if (printRoutineNames) call writeOutDebug("wavFeedBuffer")
 
         fillIndex = fillIndex + 1
         if (fillIndex > numOfBuffs) fillIndex = 1
@@ -360,6 +378,7 @@ MODULE wavePlayer
     subroutine playMusic()
         integer(4)                           :: rc
         !character(40)                        :: t
+        if (printRoutineNames) call writeOutDebug("playMusic")
 
         if (letFirstPlay .EQV. .FALSE.) return
 
@@ -408,6 +427,7 @@ MODULE wavePlayer
         character(40)                         :: t
         integer(8)                            :: s
         logical                               :: m
+        if (printRoutineNames) call writeOutDebug("playMusicInit")
 
         call pauseWavePlayer(.TRUE.)
         call music%initChannel(0) 
@@ -461,6 +481,7 @@ MODULE wavePlayer
         type(WaveChannel), intent(inout)      :: this 
         integer(4)                            :: rc
         character(40)                         :: t
+        if (printRoutineNames) call writeOutDebug("prepWavHeader")
 
         rc = waveOutPrepareHeader( &
         this%hWave, this%hdr, sizeof(this%hdr))
@@ -473,38 +494,10 @@ MODULE wavePlayer
 
     end subroutine
 
-!    subroutine playMusicEnd()
-!        integer(4)                            :: rc
-
-        !call displayDebug("UnPrep#1")
-!        rc = waveOutUnprepareHeader( &
-!             music%hWave, music%hdr, sizeof(music%hdr))
-       
-!        if (rc /= MMSYSERR_NOERROR) call displayDebug("Failed to unprepare header!")   
-
-        !rc = waveOutClose(music%hWave)
-
-        !if (rc /= MMSYSERR_NOERROR) call displayDebug("Failed to close wave out!")   
-
-        !rc = CloseHandle(music%hEvent)
-        !if (rc /= 1) call displayDebug("Failed to close event!")   
-
-        !music%hEvent = 0
-        !musicInd          = 0 
-
-!        deallocate(buff, stat = rc) 
-!        if (rc /= 0 ) call displaydebug("Failed to deallocate BUFF!")
-
-!        if (allocated(music%buffer)) then
-!            deallocate(music%buffer, stat = rc) 
-!            if (rc /= 0 ) call displaydebug("Failed to deallocate music buffer!")
-!        end if 
-
-!    end subroutine
-
     subroutine TIA2Wav(d, cNum)
         integer(2), dimension(:), allocatable :: d            
         integer                               :: cNum
+        if (printRoutineNames) call writeOutDebug("TIA2Wav")
 
         if (cNum /= 0) then 
             call effects(cNum)%addWave(d)
@@ -518,6 +511,7 @@ MODULE wavePlayer
         class(WaveChannel), intent(inout)     :: this 
         integer(2), dimension(:), allocatable :: d            
         integer                               :: ind
+        if (printRoutineNames) call writeOutDebug("addWave")
 
         call this%initChannel(size(d))
 
@@ -532,6 +526,7 @@ MODULE wavePlayer
     subroutine initChannel(this, s)
         class(WaveChannel), intent(inout) :: this             
         integer                           :: s, rc
+        if (printRoutineNames) call writeOutDebug("initChannel")
 
         if (this%headerSet .EQV. .TRUE.) call this%destroyHeader()
 
@@ -555,6 +550,7 @@ MODULE wavePlayer
         class(WaveChannel), intent(inout) :: this             
         integer(2)                        :: rc
         character(25)                     :: test
+        if (printRoutineNames) call writeOutDebug("destroyHeader")
         
         do 
            if (this%playing .EQV. .FALSE. .AND. this%canPlayNext("2") .EQV. .TRUE. &
@@ -579,6 +575,7 @@ MODULE wavePlayer
     subroutine closeOut(this)    
         class(WaveChannel), intent(inout) :: this             
         integer(2)                        :: rc
+        if (printRoutineNames) call writeOutDebug("closeOut")
 
         rc = waveOutClose(this%hWave)
 
@@ -591,6 +588,7 @@ MODULE wavePlayer
     subroutine stopPlaying(this)
         class(WaveChannel), intent(inout) :: this             
         integer(2)                        :: rc
+        if (printRoutineNames) call writeOutDebug("stopPlaying")
 
         this%playing             = .FALSE.
         rc = waveOutReset(this%hWave)
@@ -605,6 +603,7 @@ MODULE wavePlayer
         real(8)     :: pi
         integer     :: i
         real(8)     :: t
+        if (printRoutineNames) call writeOutDebug("testSineWave")
 
         if (this%canPlayNext("3") .EQV. .FALSE.) return
 
@@ -627,6 +626,7 @@ MODULE wavePlayer
         ! Format
         character(40)        :: test
         integer              :: ind
+        if (printRoutineNames) call writeOutDebug("playWavPrep")
 
         if (this%headerSet .EQV. .TRUE.) call this%destroyHeader()
 
@@ -648,6 +648,7 @@ MODULE wavePlayer
         class(WaveChannel), intent(inout) :: this             
         logical                           :: handler
         integer(1)                        :: rc 
+        if (printRoutineNames) call writeOutDebug("openOut")
 
         this%fmt%wFormatTag      = WAVE_FORMAT_PCM
         this%fmt%nChannels       = 1
@@ -686,6 +687,7 @@ MODULE wavePlayer
         ! Format
         character(40)        :: test
         integer              :: ind
+        if (printRoutineNames) call writeOutDebug("playWav")
 
         call this%playWavPrep()
 
@@ -725,6 +727,7 @@ MODULE wavePlayer
 
     subroutine pauseWavePlayer(s)
          logical    :: s   
+         if (printRoutineNames) call writeOutDebug("pauseWavePlayer")
          
          call pauseThread("playMusic", s)
          call pauseThread("playAdlib", s)

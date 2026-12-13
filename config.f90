@@ -13,7 +13,8 @@ MODULE config
     implicit none
 
     PRIVATE
-    PUBLIC          :: loadConfig, saveConfig
+    PUBLIC             :: loadConfig, saveConfig
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
 
     !
     !   Config File Layout
@@ -40,6 +41,7 @@ MODULE config
         integer(8)                             :: s, ind
         integer(1)                             :: version
         character(4)                           :: typ
+        if (printRoutineNames) call writeOutDebug("loadConfig")
 
         INQUIRE(FILE=trim(CWD()) // "\" // configName, exist = ex, size = s)
 
@@ -71,6 +73,7 @@ MODULE config
     subroutine saveConfig()
         integer(2), dimension(:), allocatable  :: bytes
         integer(2)                             :: ind, rc, s
+        if (printRoutineNames) call writeOutDebug("saveConfig")
         
         allocate(bytes(34), stat = rc)
 

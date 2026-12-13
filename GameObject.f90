@@ -18,6 +18,7 @@ MODULE GameObject
                 loadObjFile, initObjList, dropObjList, getGameObjByName, ObjectData, &
                 getEditorSprite, getSprite, getUnitNames, getDirFromName, getGameObjNamesByType       
 
+    logical, parameter    :: printRoutineNames = .FALSE.                                                  
     logical               :: canKill, bullshit
     integer(1)            :: changedPage = 0
 
@@ -67,6 +68,7 @@ MODULE GameObject
         character(*)                   :: current
         integer(1)                     :: num
         character(7)                   :: temp, dir 
+        if (printRoutineNames) call writeOutDebug("getEditorSprite")
 
         select case(this%name)
         case("Water")    
@@ -127,6 +129,7 @@ MODULE GameObject
         integer(1)              :: num, l
         character(2)            :: r
         character(*)            :: n
+        if (printRoutineNames) call writeOutDebug("getDirFromName")
 
         r = ""
 
@@ -149,6 +152,7 @@ MODULE GameObject
         character(*)                   :: w
         character(NAME_MAX_LEN)        :: r
         integer(1)                     :: ind
+        if (printRoutineNames) call writeOutDebug("getSprite")
 
         r = ""
 
@@ -170,6 +174,7 @@ MODULE GameObject
          integer(4)                :: num
 
          type(objectData), pointer :: p
+         if (printRoutineNames) call writeOutDebug("getGameObjByName")
 
          do num = 1, size(gameObjectList), 1
             if (gameObjectList(num)%name == name) then    
@@ -186,6 +191,7 @@ MODULE GameObject
          integer(1)                                         :: typ, rc
          integer(4)                                         :: num, counter
          character(NAME_MAX_LEN), dimension(:), allocatable :: list
+         if (printRoutineNames) call writeOutDebug("getGameObjNamesByType")
 
          if (allocated(list)) then
            deallocate(list, stat = rc)   
@@ -217,6 +223,7 @@ MODULE GameObject
     subroutine initObjList(N)
         integer(1)          :: rc
         integer             :: N
+        if (printRoutineNames) call writeOutDebug("initObjList")
 
         if (allocated(gameObjectList)) call dropObjList()
 
@@ -228,6 +235,7 @@ MODULE GameObject
     subroutine dropObjList()
         integer     :: num
         integer(1)  :: rc    
+        if (printRoutineNames) call writeOutDebug("dropObjList")
 
         do num = 1, size(gameObjectList), 1
            if (allocated(gameObjectList(num)%spriteList)) then
@@ -243,6 +251,7 @@ MODULE GameObject
 
     subroutine initSpriteNameListPointers()
         integer(1)              :: num
+        if (printRoutineNames) call writeOutDebug("initSpriteNameListPointers")
 
         do num = 1, typeNum, 1
            select case(num) 
@@ -268,6 +277,7 @@ MODULE GameObject
        TYPE(WIN_MESSAGE)                               :: MESSAGE
        character(NAME_MAX_LEN), dimension(typeNum )    :: typeNamesTrans 
        character(NAME_MAX_LEN), dimension(flytypeNum ) :: flytypeNamesTrans 
+       if (printRoutineNames) call writeOutDebug("objManagerWindow")
 
        do num = 1, typeNum, 1
           typeNamesTrans(num) = getWordInCurrentLang(typeNames(num))  
@@ -359,6 +369,7 @@ MODULE GameObject
 
     subroutine loadObj()
         character(MAX_PATH_LEN)                :: fname
+       if (printRoutineNames) call writeOutDebug("loadObj")
 
         fname = FileDialog("obj\", .FALSE., "xxo ")    
         if (fname /= "") call loadObjFile(0, fname, .FALSE.)
@@ -376,6 +387,7 @@ MODULE GameObject
         integer(2)                             :: nameLen, numOfSprites              
         character(NAME_MAX_LEN)                :: name
         integer(4)                             :: solidBoxVal, typeVal, flyVal, triggerVal, uniqueVal  
+        if (printRoutineNames) call writeOutDebug("loadObjFile")
 
         if (addCwd) then
             call loadBinary(trim(CWD()) // "\obj\" // fname, d, siz, .FALSE.)
@@ -462,6 +474,7 @@ MODULE GameObject
         character(NAME_MAX_LEN), dimension(:), allocatable, intent(inout) :: spriteList
         integer(1)                             :: counter, ind
         integer(2)                             :: L
+        if (printRoutineNames) call writeOutDebug("createSpriteList")
 
         if (allocated(spriteList)) then
             deallocate(spriteList, stat = stat)
@@ -487,6 +500,7 @@ MODULE GameObject
         integer(2), dimension(:), allocatable :: fullD
         integer(8)                            :: siz, ind                                   
         integer(4)                            :: solidBoxVal, typeVal, flyVal, triggerVal, uniqueVal
+        if (printRoutineNames) call writeOutDebug("saveObj")
 
         fname = FileDialog("obj\", .TRUE., "xxo ")  
 
@@ -546,6 +560,8 @@ MODULE GameObject
     end subroutine
 
     subroutine setDefaults()
+        if (printRoutineNames) call writeOutDebug("setDefaults")
+
         call wDialogPutString(ID_ObjName, obj_default)
         call WDialogPutOption(IDF_ObjectTypeMenu, 1)   
         call WDialogPutOption(IDF_FlyTypeMenu   , 1)   
@@ -571,6 +587,7 @@ MODULE GameObject
     subroutine fillListNames()
         integer(2)          :: num, num2
         character(2)        :: charNum
+        if (printRoutineNames) call writeOutDebug("fillListNames")
 
         num2 = 0 
 
@@ -597,6 +614,7 @@ MODULE GameObject
     subroutine loadFromList()
         integer(2)                  :: num2
         integer(4)                  :: num3, num
+        if (printRoutineNames) call writeOutDebug("loadFromList")
 
         num2 = 0
         do num  = (currPage * 8) + 1, (currPage + 1)  * 8, 1
@@ -620,6 +638,7 @@ MODULE GameObject
     subroutine saveToList()
         integer(2)                  :: rc, num, num2
         integer                     :: currSelectedSprite
+        if (printRoutineNames) call writeOutDebug("saveToList")
 
         do num = 1, 8, 1
            num2 = num + (currPage * 8)  
@@ -634,6 +653,7 @@ MODULE GameObject
         integer(2)                  :: rc
         integer                     :: currSelectedType
         logical                     :: hackMe
+        if (printRoutineNames) call writeOutDebug("objectWindowThings")
 
         if (WinfoDialog(CurrentDialog) == IDD_ObjectWindow) then 
            if (bullshit .EQV. .TRUE.) then 
@@ -719,6 +739,7 @@ MODULE GameObject
         integer(1)                                                        :: rc
         integer(8)                                                        :: num, num2
         character(NAME_MAX_LEN), dimension(:), allocatable                :: tempList
+        if (printRoutineNames) call writeOutDebug("getUnitNames")
 
         if (allocated(listOfUnitNames)) then
             deallocate(listOfUnitNames, stat = rc)

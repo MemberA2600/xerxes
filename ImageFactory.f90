@@ -23,6 +23,8 @@ MODULE ImageFactory
                                loadAllInFolder, getImageList, changeRGB, getImageFileByName, imageData, &
                                returnColorOfPixel 
 
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
+
     !
     !   Images are pretty complex and compact.
     !   The beginning is typical: 
@@ -82,6 +84,7 @@ MODULE ImageFactory
         integer(2)          :: f
         integer(4)          :: x, y
         integer(2)          :: c
+        if (printRoutineNames) call writeOutDebug("returnColorOfPixel")
 
         c = this%frames(f, x, y) 
 
@@ -93,6 +96,7 @@ MODULE ImageFactory
         character(NAME_MAX_LEN), dimension(:), allocatable, intent(out) :: spriteNames 
         integer(2)                                                      :: rc
         integer(4)                                                      :: num
+        if (printRoutineNames) call writeOutDebug("getImageList")
 
         allocate(spriteNames(size(imageList)), stat = rc)
 
@@ -108,6 +112,7 @@ MODULE ImageFactory
          character(*)                   :: name 
          type(imageFile), pointer       :: i
          integer(8)                     :: num
+         if (printRoutineNames) call writeOutDebug("getImageFileByName")
 
          do num = 1, size(imageList), 1
             if (imageList(num)%name == name) then
@@ -125,6 +130,7 @@ MODULE ImageFactory
         character(*)                            :: n
         type(imageFile), pointer, intent(inout) :: p
         integer                                 :: ind, foundInd 
+        if (printRoutineNames) call writeOutDebug("assignSpriteToPointer")
 
         foundInd = 0
         nullify(p)
@@ -151,6 +157,7 @@ MODULE ImageFactory
          integer(2)                      :: frameNum, bufferNum, x, y, filter
          integer                         :: ind   
          character(*)                    :: n   
+         if (printRoutineNames) call writeOutDebug("addToSCRBuffByName")
 
          do ind = 1, size(imageList), 1
             if (imageList(ind)%name == n) then
@@ -164,6 +171,7 @@ MODULE ImageFactory
     subroutine loadImageByName(n)
          integer                                  :: ind   
          character(*)                             :: n   
+         if (printRoutineNames) call writeOutDebug("loadImageByName")
 
          do ind = 1, size(imageList), 1
             if (imageList(ind)%name == n) then
@@ -180,6 +188,7 @@ MODULE ImageFactory
 
         !write(test, "(I0, L)") size(imageList), (allocated(imageList) .EQV. .TRUE.)
         !call writeOutDebug(test)
+        if (printRoutineNames) call writeOutDebug("initImageList")
 
         if (allocated(imageList)) then
             deallocate(imageList, stat = rc) 
@@ -193,6 +202,7 @@ MODULE ImageFactory
 
     subroutine dropImageList()
        integer(1)                                 :: rc
+       if (printRoutineNames) call writeOutDebug("dropImageList")
     
        if (allocated(imageList)) then
            call dropAllImages() 
@@ -207,6 +217,7 @@ MODULE ImageFactory
     subroutine dropAllImages()
         integer                                    :: ind
         integer(1)                                 :: rc
+        if (printRoutineNames) call writeOutDebug("dropAllImages")
 
         if (allocated(imageList)) then
             do ind = 1, size(imageList), 1
@@ -229,6 +240,7 @@ MODULE ImageFactory
          integer(2)                            :: numOfFrames, dotPoz, slashPoz, ind, rc
          logical                               :: ex, r, forceTransp       
          character(NAME_MAX_LEN)               :: n
+         if (printRoutineNames) call writeOutDebug("loadBMP")
 
          r = .FALSE.
 
@@ -316,6 +328,7 @@ MODULE ImageFactory
         integer(2)                                :: r, c1, c2, c3, c4, w, h, & 
                                                      mx1, mx2, mx3, mx4, best   
         integer(2)                                :: colors(4)
+        if (printRoutineNames) call writeOutDebug("getTransColorFromFrame")
 
         r = frames(1, 1, 1)
         w = size(frames, 2)    
@@ -344,6 +357,7 @@ MODULE ImageFactory
         integer(2), intent(in) :: c, startX, startY
         integer(2)             :: n
         integer                :: dx, dy, stepX, stepY, x, y
+        if (printRoutineNames) call writeOutDebug("countMaxOccurOnFrame")
     
         n = 0
     
@@ -372,6 +386,7 @@ MODULE ImageFactory
         integer(2)                      :: frameNum, bufferNum, x, y, filterIn, filter
         integer(2)                      :: xPix, yPix, color, xOnBuff, yOnBuff, div
         integer(2), dimension(3)        :: rgb        
+        if (printRoutineNames) call writeOutDebug("addToScreenBuffer")
 
         if (allocated(this%img) .EQV. .FALSE.) call this%loadImage()
 
@@ -512,6 +527,7 @@ MODULE ImageFactory
     
         integer(2) :: n, group
         integer(2) :: redDigit, greenDigit, blueDigit
+        if (printRoutineNames) call writeOutDebug("changeRGB")
     
         n = ind - 1
     
@@ -542,6 +558,7 @@ MODULE ImageFactory
         integer(8)                            :: offset, s   
         integer(1)                            :: rc, rowPadding  
         !integer(1)                            :: t
+        if (printRoutineNames) call writeOutDebug("extractBMP")
 
         offset = 1
         call loadBinary(fname, d, s, .FALSE.)        
@@ -640,6 +657,7 @@ MODULE ImageFactory
          integer(2)                            :: start, num
          character(MAX_PATH_LEN)               :: new
          character(3)                          :: numText
+         if (printRoutineNames) call writeOutDebug("insertNum")
          
          write(numText, "(I3.3)") num
 
@@ -651,6 +669,7 @@ MODULE ImageFactory
     subroutine dropImage(this)
          class(imageFile), intent(inout)  :: this
          integer(1)                       :: rc
+         if (printRoutineNames) call writeOutDebug("dropImage")
 
          if (allocated(this%img)) then
              if (allocated(this%img%frames)) then
@@ -674,6 +693,7 @@ MODULE ImageFactory
        INTEGER                                 :: ITYPE, oldSpeed
        TYPE(WIN_MESSAGE)                       :: MESSAGE
        LOGICAL                                 :: editMode
+       if (printRoutineNames) call writeOutDebug("setSpeedScreen")
 
        canKill      = .FALSE.   
 
@@ -733,6 +753,7 @@ MODULE ImageFactory
     subroutine testSpeedLoop(editMode)
          logical            :: editMode
          integer            :: s, v, t
+         if (printRoutineNames) call writeOutDebug("testSpeedLoop")
 
          call WDialogGetInteger( IDF_SpeedVal, v)
          call WDialogGetTrackbar(IDF_SpeedTrk, t)
@@ -781,6 +802,7 @@ MODULE ImageFactory
        TYPE(WIN_MESSAGE)                       :: MESSAGE
        !character(10)                  :: msgString
        integer(2)                              :: c 
+       if (printRoutineNames) call writeOutDebug("bitMapWindow")
 
        canKill      = .FALSE.   
        pickerActive = .FALSE.
@@ -874,6 +896,7 @@ MODULE ImageFactory
 
     subroutine waitAndDraw()
        integer                   :: ind, filter
+       if (printRoutineNames) call writeOutDebug("waitAndDraw")
 
         call WDialogGetInteger(IDF_SpriteIndex, ind)
         call WDialogGetInteger(IDF_FilterInd  , filter)
@@ -884,6 +907,8 @@ MODULE ImageFactory
     end subroutine
 
     subroutine setTrans()
+       if (printRoutineNames) call writeOutDebug("setTrans")
+
         if (imageLoader%img%transpColor == 1) then
             call WDialogPutCheckBox(IDF_Trans , DISABLED)                    
             call WDialogPutInteger(IDF_TransColor , 2)
@@ -898,6 +923,7 @@ MODULE ImageFactory
 
     subroutine onlyRunAfterLoad()
        integer(1)                  :: state, state2 
+       if (printRoutineNames) call writeOutDebug("onlyRunAfterLoad")
 
        if (allocated(imageLoader%img)) then
            state  = ENABLED
@@ -926,6 +952,8 @@ MODULE ImageFactory
     subroutine checkImageWindowFields()
        character(NAME_MAX_LEN)   :: name
        integer                   :: ind, filter, animSet, transSet, t1, t2
+
+       if (printRoutineNames) call writeOutDebug("checkImageWindowFields")
 
        if (canKill .EQV. .FALSE.) then
            if ((pickerActive .EQV. .FALSE.) .AND. (pleaseStop .EQV. .FALSE.)) then
@@ -1005,6 +1033,7 @@ MODULE ImageFactory
         character(MAX_PATH_LEN)               :: fname
         character(*)                          :: fun
         integer(8)                            :: offset, s, f, x, y, fullS
+        if (printRoutineNames) call writeOutDebug("saveBMP2XXP")
 
         if (fun == "") then
             fname = FileDialog("img\", .TRUE., "xxp ")  
@@ -1073,6 +1102,7 @@ MODULE ImageFactory
         integer(2), dimension(:), allocatable  :: d, temp
         integer(8)                             :: offset
         !character(40)                          :: test
+        if (printRoutineNames) call writeOutDebug("loadImageHeader")
         
         call loadBinary(trim(CWD()) // "\img\" // fname, d, siz, .TRUE.)
 
@@ -1103,6 +1133,7 @@ MODULE ImageFactory
         integer(2), dimension(:), allocatable  :: d
         integer(8)                             :: offset, f, x, y
         character(40)                          :: test 
+        if (printRoutineNames) call writeOutDebug("loadImage")
 
         if (allocated(this%img) .EQV. .TRUE.) call this%dropImage()
 
@@ -1165,7 +1196,8 @@ MODULE ImageFactory
           integer(2)                    :: numOfFrames, dotPoz, slashPoz, ind, rc
           logical                       :: ex, r, forceTransp             
           character(NAME_MAX_LEN)       :: n    
- 
+          if (printRoutineNames) call writeOutDebug("loadAllInFolder")
+
           folder = getDir(CWD())  
 
           if (folder == "") return  

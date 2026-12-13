@@ -5,7 +5,7 @@ MODULE debugWindow
 
    PRIVATE 
    PUBLIC        :: displayDebug, appendDebug, setdbgBin, writeOutDebug, &
-                    displayDebugNum, displayDebugNumTxt
+                    displayDebugNum, displayDebugNumTxt, deleteOldDebug, writeOutData
 
    TYPE(WIN_MESSAGE) :: MESSAGE
    INTEGER           :: ITYPE 
@@ -74,23 +74,57 @@ MODULE debugWindow
 
    end subroutine
 
-   SUBROUTINE writeOutDebug(txt)
-        CHARACTER(LEN = *), intent(in)   :: txt
+   SUBROUTINE deleteOldDebug() 
         integer(1)          :: rc
+
+        open(96, FILE = dbgtxt, iostat = rc, status='old')
+        if (rc == 0) close(96, iostat = rc, status = 'DELETE')
+
+   END SUBROUTINE 
+
+   subroutine writeOutDebug(txt)
+        implicit none
+    
+        character(len = *), intent(in) :: txt
+        integer(1) :: rc, rcClose
         
-        !call displayDebug(trim(CWD) // '\debug.bin')
-
-        open(94, FILE = dbgtxt, iostat = rc, status='old', position='append')
-
-        if (rc /= 0) open(94, FILE = dbgtxt, iostat = rc, &
-                          status='replace', position='append')
-        if (rc /= 0) call displayDebug("Failed to append a byte to debug!")
+        open(94, file = dbgtxt, iostat = rc, &
+                 status = 'unknown',          &
+                 action = 'write',            &
+                 position = 'append')
+    
+        if (rc == 0) then
+            write(94, "(A)", iostat = rc) txt
+    
+            close(94, iostat = rcClose)
+            if (rc == 0) rc = rcClose
+        end if
         
-        write(94, "(A)") txt
+        if (rc /= 0) call displayDebug("Failed to write debug!")
+    
+   end subroutine
 
-        close(94, iostat = rc)
-        if (rc /= 0) call displayDebug("Failed to close debug!")
-
+   subroutine writeOutData(n, v)
+        implicit none
+    
+        character(len = *), intent(in) :: n
+        integer(2) :: v
+        integer(1) :: rc, rcClose
+        
+        open(94, file = dbgtxt, iostat = rc, &
+                 status = 'unknown',          &
+                 action = 'write',            &
+                 position = 'append')
+    
+        if (rc == 0) then
+            write(94, "(A, ': ', I0)", iostat = rc) n, v
+    
+            close(94, iostat = rcClose)
+            if (rc == 0) rc = rcClose
+        end if
+        
+        if (rc /= 0) call displayDebug("Failed to write debugdata!")
+    
    end subroutine
 
 END MODULE debugWindow

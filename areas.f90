@@ -7,12 +7,15 @@ MODULE Areas
    USE subs
    USE winapis
    USE dict
+   USE sprite7Up 
 
    IMPLICIT NONE
 
    PRIVATE
-   PUBLIC        :: areaSetterWindow, areaSetterLoop, addNewArea, dropAreas, getAreaNames, getAreaByName, areaList
+   PUBLIC        :: areaSetterWindow, areaSetterLoop, addNewArea, dropAreas, getAreaNames, getAreaByName, &
+                    areaList, areaListEmpty, returnSpriteName
                     
+   logical, parameter           :: printRoutineNames = .FALSE.                                                  
 
    logical                      :: canKill = .FALSE., stopThis = .FALSE.
    integer                      :: selectedArea, selectedCall, selectedColor, deleteCoolDown, seconds, selectedAreaOld
@@ -32,14 +35,48 @@ MODULE Areas
 
    contains 
  
+   function areaListEmpty() result(r)
+        logical :: r
+        if (printRoutineNames) call writeOutDebug("areaListEmpty")
+
+        r = .FALSE.
+        if (allocated(areaList) .EQV. .FALSE.) then
+            r = .TRUE.
+        else
+            if (areaList(1)%name == "") r = .TRUE.
+        end if
+
+   end function
+
+   function returnSpriteName(n) result(r)
+        character(*)                :: n
+        character(6)                :: r
+        integer(4)                  :: num
+        if (printRoutineNames) call writeOutDebug("returnSpriteName")
+
+        r = ""
+
+        do num = 1, size(areaList), 1
+           if (areaList(num)%name == n) then
+               write(r, "(A, I1.1)") "color", areaList(num)%color
+           end if 
+        end do
+
+        call displayDebug("Couldn't get Sprite Name for Area " // trim(n) // "!")
+
+   end function 
+
    subroutine deleteSelectedArea()
         integer          :: num
+        if (printRoutineNames) call writeOutDebug("deleteSelectedArea")
 
         if (selectedArea == NOTHING_SELECTED)  return
         if (allocated(areaList) .EQV. .FALSE.) return
         if (size(areaList) == 0)               return
         if (selectedArea > size(areaList))     return
         
+        call removeAllByTypeAndName(areaList(selectedArea)%name, TYPE_AREA, LAYER_PLAYGROUND)
+
         if (selectedArea < size(areaList)) then
             do num = selectedArea + 1, size(areaList), 1
                areaList(num - 1) = areaList(num) 
@@ -69,6 +106,7 @@ MODULE Areas
 
    subroutine dropAreas()
         integer(1)              :: rc
+        if (printRoutineNames) call writeOutDebug("dropAreas")
 
         if (allocated(areaList)) then
             deallocate(areaList, stat = rc)
@@ -82,6 +120,7 @@ MODULE Areas
         character(NAME_MAX_LEN), dimension(:), allocatable, intent(inout) :: list
         integer(1)         :: rc 
         integer            :: num, c
+        if (printRoutineNames) call writeOutDebug("getAreaNames")
 
         if (allocated(list)) then
             deallocate(list, stat = rc)
@@ -114,6 +153,7 @@ MODULE Areas
        INTEGER                                            :: ITYPE
        TYPE(WIN_MESSAGE)                                  :: MESSAGE
        character(NAME_MAX_LEN), dimensioN(:), allocatable :: list
+       if (printRoutineNames) call writeOutDebug("areaSetterWindow")
 
        call move_alloc(list, actionList) 
       
@@ -193,6 +233,7 @@ MODULE Areas
        character(NAME_MAX_LEN), dimension(:), allocatable :: list 
        integer(1)              :: rc 
        character(NAME_MAX_LEN) :: action  
+       if (printRoutineNames) call writeOutDebug("addNewFromWindow")
 
        call getFields() 
         
@@ -216,9 +257,15 @@ MODULE Areas
        logical       :: delete
        integer(1)    :: color, rc          
        integer       :: update, upNum, num 
+       if (printRoutineNames) call writeOutDebug("addNewArea")
 
        if (update /= NOTHING_SELECTED) then
            upNum = update
+
+           if (areaList(upNum)%name /= areaName) then
+               call renameAllByType(areaList(upNum)%name, name, TYPE_AREA, LAYER_PLAYGROUND) 
+           end if  
+
        else
            if (allocated(areaList)) then   
                upNum = 0
@@ -261,6 +308,7 @@ MODULE Areas
        type(area), dimension(:), allocatable :: temp 
        integer(4)                            :: siz 
        integer(1)                            :: rc 
+       if (printRoutineNames) call writeOutDebug("doubleIt")
 
        siz = size(areaList) 
        allocate(temp(siz + SIZE_ADD), stat = rc)
@@ -276,6 +324,7 @@ MODULE Areas
    subroutine initFromTo(from, to)
         integer :: num
         integer :: from, to
+        if (printRoutineNames) call writeOutDebug("initFromTo")
 
         do num = from, to, 1
            areaList(num)%name         = ""
@@ -291,7 +340,8 @@ MODULE Areas
 
    subroutine setFields()
        integer                  :: ok, num 
- 
+       if (printRoutineNames) call writeOutDebug("setFields")
+
        call getFields() 
 
        if (selectedArea == NOTHING_SELECTED) then
@@ -332,6 +382,8 @@ MODULE Areas
    end subroutine 
 
    subroutine getFields() 
+       if (printRoutineNames) call writeOutDebug("getFields")
+
        call WDialogGetMenu       (IDF_AREA_SELECTED, selectedArea) 
        call WDialogGetMenu       (IDF_AREA_CALL    , selectedCall)
        call WDialogGetInteger    (IDF_AREA_COLOR   , selectedColor)
@@ -342,6 +394,8 @@ MODULE Areas
    end subroutine 
 
    subroutine setDefaults()
+       if (printRoutineNames) call writeOutDebug("setDefaults")
+
        selectedAreaOld = selectedArea     
        selectedArea    = NOTHING_SELECTED
        selectedCall    = NOTHING_SELECTED 
@@ -360,6 +414,7 @@ MODULE Areas
 
    subroutine selectArea(num)
        integer        :: num 
+       if (printRoutineNames) call writeOutDebug("selectArea")
 
        selectedAreaOld = selectedArea     
 
@@ -399,6 +454,7 @@ MODULE Areas
         character(*)        :: n     
         integer(4)          :: r
         integer             :: num 
+        if (printRoutineNames) call writeOutDebug("getActionNum")
 
         r = NOTHING_SELECTED
         if (.not. allocated(actionList)) return
@@ -417,6 +473,7 @@ MODULE Areas
         character(*)        :: n     
         type(area), pointer :: p
         integer             :: num 
+        if (printRoutineNames) call writeOutDebug("getAreaByName")
 
         if (associated(p)) nullify(p)
     
@@ -435,6 +492,7 @@ MODULE Areas
         integer                      :: selectedAreaTemp, selectedCallTemp, selectedColorTemp, &
                                         deleteCoolDownTemp, secondsTemp 
         character(NAME_MAX_LEN)      :: nameTemp      
+        if (printRoutineNames) call writeOutDebug("areaSetterLoop")
 
         if (WinfoDialog(CurrentDialog) == IDD_Area_Setter .AND. (stopThis .EQV. .FALSE.)) then 
             call WDialogGetMenu       (IDF_AREA_SELECTED, selectedAreaTemp) 

@@ -16,6 +16,8 @@ MODULE dataLoader
                 ReadInt8FromData, read2CharFromBin, WriteInt2ToData, ReadInt2FromData, &
                 WriteInt4ToData, ReadInt4FromData, getName, putName, readLongText
 
+      logical, parameter :: printRoutineNames = .FALSE.                                                  
+ 
       CONTAINS
       
       subroutine writeBin2File(filename, d2, dealloc, compress)
@@ -27,6 +29,7 @@ MODULE dataLoader
          integer(8)                           :: ind  
          character(40)                        :: test   
          integer                              :: status
+         if (printRoutineNames) call writeOutDebug("writeBin2File")
 
          unit = 16
 
@@ -91,6 +94,7 @@ MODULE dataLoader
     
         integer :: unit, ios, stat, ind
         character(40)                        :: test    
+        if (printRoutineNames) call writeOutDebug("loadBinary")
 
         unit = 17
 
@@ -164,6 +168,7 @@ MODULE dataLoader
           integer(8)                           :: ind, charInd
           integer(8)  , intent(inout)          :: offset       
           character(4), intent(out)            :: res   
+          if (printRoutineNames) call writeOutDebug("read4CharFromBin")
                       
           res     = ""
           charInd = 0  
@@ -183,7 +188,8 @@ MODULE dataLoader
           integer(8)                           :: ind, charInd
           integer(8)  , intent(inout)          :: offset       
           character(2), intent(out)            :: res   
-                      
+          if (printRoutineNames) call writeOutDebug("read2CharFromBin")
+               
           res     = ""
           charInd = 0  
 
@@ -204,6 +210,7 @@ MODULE dataLoader
           integer, intent(out)                 :: res   
           integer(1), dimension(4)             :: temp                       
           !character(16)                        :: test   
+          if (printRoutineNames) call writeOutDebug("readIntFromBin")
 
           res     = 0
           locInd  = 0  
@@ -230,6 +237,7 @@ MODULE dataLoader
          integer                              :: stat
          integer(8)                           :: ind, ind2
          !character(16)                        :: test   
+         if (printRoutineNames) call writeOutDebug("copyBytes")
 
          if (allocated(toD) .EQV. .FALSE.) then
              if (limit == 0) then   
@@ -262,6 +270,7 @@ MODULE dataLoader
          integer(2)                           :: buffer1, buffer2, buffer
          !character(16)                        :: test   
          logical                              :: buffered
+         if (printRoutineNames) call writeOutDebug("copyBytesHalf")
 
          if (allocated(toD) .EQV. .FALSE.) then
              allocate(toD(size(fromD) / 2), stat = stat)
@@ -297,6 +306,7 @@ MODULE dataLoader
         character(*)                           :: word
         integer(8)                             :: offset, L
         integer(8)                             :: ind, ind2
+         if (printRoutineNames) call writeOutDebug("writeChars2Bin")
 
         if (L == 0) L = len_trim(word) 
         ind2 = 0
@@ -313,7 +323,8 @@ MODULE dataLoader
           integer(2), allocatable, intent(inout) :: to   (:) 
           integer(8)                             :: offset  
           integer(8)                             :: ind, ind2
-          
+          if (printRoutineNames) call writeOutDebug("writeBytes2Bin")
+
           ind2 = 0    
           do ind = offset, offset + size(from) - 1, 1  
              ind2    = ind2 + 1
@@ -328,6 +339,7 @@ MODULE dataLoader
          integer(2), allocatable                 :: d (:)
          integer(2)                              :: ind, stat
          integer(2)                              :: limit
+         if (printRoutineNames) call writeOutDebug("bin2Char")
 
          c = ""
 
@@ -351,6 +363,7 @@ MODULE dataLoader
           character(:), allocatable               :: r  
           integer(1)                              :: rc
           integer(8)                              :: ind     
+          if (printRoutineNames) call writeOutDebug("readLongText")
 
           allocate(character(len=siz) :: r, stat = rc) 
           if (rc /= 0) call displayDebug("Failed to allocate string to return!")
@@ -376,6 +389,7 @@ MODULE dataLoader
         
           integer(1)                :: bytes(8)
           integer                   :: ind
+          if (printRoutineNames) call writeOutDebug("WriteInt8ToData")
        
           bytes = transfer(v, bytes)
         
@@ -397,6 +411,7 @@ MODULE dataLoader
           integer(8) :: v
           integer(1) :: bytes(8)
           integer    :: ind
+          if (printRoutineNames) call writeOutDebug("ReadInt8FromData")
         
           do ind = 1, 8
               bytes(ind) = int(d(offset + ind-1), kind=1)
@@ -417,6 +432,7 @@ MODULE dataLoader
         
           integer(1)                :: bytes(2)
           integer                   :: ind
+          if (printRoutineNames) call writeOutDebug("WriteInt2ToData")
        
           bytes = transfer(v, bytes)
         
@@ -438,6 +454,7 @@ MODULE dataLoader
           integer(2) :: v
           integer(1) :: bytes(2)
           integer    :: ind
+          if (printRoutineNames) call writeOutDebug("ReadInt2FromData")
         
           do ind = 1, 2
               bytes(ind) = int(d(offset + ind-1), kind=1)
@@ -458,6 +475,7 @@ MODULE dataLoader
         
           integer(1)                :: bytes(4)
           integer                   :: ind
+          if (printRoutineNames) call writeOutDebug("WriteInt4ToData")
        
           bytes = transfer(v, bytes)
         
@@ -479,6 +497,7 @@ MODULE dataLoader
           integer(4) :: v
           integer(1) :: bytes(4)
           integer    :: ind
+          if (printRoutineNames) call writeOutDebug("ReadInt4FromData")
         
           do ind = 1, 4
               bytes(ind) = int(d(offset + ind-1), kind=1)
@@ -495,6 +514,7 @@ MODULE dataLoader
         integer(2), intent(out)                :: nameLen
         integer(8)                             :: offset
         integer(1)                             :: stat
+        if (printRoutineNames) call writeOutDebug("getName")
 
         nameLen = d(offset)
         offset  = offset + 1
@@ -520,6 +540,7 @@ MODULE dataLoader
         character(NAME_MAX_LEN)                              :: temp  
         integer(8), intent(inout)                            :: ind 
         integer(2), dimension(:), allocatable, intent(inout) :: fullD
+        if (printRoutineNames) call writeOutDebug("putName")
 
         if (len_trim(c) > NAME_MAX_LEN) then
             temp = c(1:NAME_MAX_LEN)

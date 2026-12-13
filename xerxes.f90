@@ -68,6 +68,7 @@
       CALL WInitialise()
       CALL IGrColourModel(24,ColModelDef)
       CALL WBitmapAlloc(1)
+
 !
 ! Open the root window with a status bar and menu
 !
@@ -75,7 +76,7 @@
                       MENUID=IDM_MAIN,                                   &
                       TITLE ='Xerxes',                                   &
                       ncol256=128 )
-
+      CALL deleteOldDebug()
       CALL getCPUInfo()  
       CALL generateColors() 
       scr  = getScreenSize()

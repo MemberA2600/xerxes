@@ -20,6 +20,7 @@ MODULE colors
    !
    !  Redefine 8bit palette for Spectrum Extra. :) 
    !
+   logical, parameter               :: printRoutineNames = .FALSE.                                                  
 
    TYPE colorHolder
       INTEGER(KIND=2), DIMENSION(3) :: RGB 
@@ -36,10 +37,14 @@ MODULE colors
    CONTAINS
 
    subroutine start256Timer()
+        if (printRoutineNames) call writeOutDebug("start256Timer")
+
         call timer256%timerStart(PERFECT_WAIT * getSpeed())
    end subroutine  
 
    SUBROUTINE setUpTo256()
+        if (printRoutineNames) call writeOutDebug("setUpTo256")
+
         if (timer256%timerEnded() .EQV. .TRUE.) then
             upTo256 = modulo(upTo256 + 1, 257) 
             call timer256%timerStart(PERFECT_WAIT * getSpeed())
@@ -48,6 +53,8 @@ MODULE colors
 
    FUNCTION getUpTo256() result(r)
         integer(2)      :: r
+        if (printRoutineNames) call writeOutDebug("getUpTo256")
+
         r = upTo256 
 
    end FUNCTION 
@@ -56,6 +63,8 @@ MODULE colors
        INTEGER(KIND=2)               :: num
        INTEGER(KIND=2), DIMENSION(3) :: RGB 
 
+       if (printRoutineNames) call writeOutDebug("getColorRGB")
+
        RGB = colorList(num)%RGB
 
    END FUNCTION
@@ -63,6 +72,7 @@ MODULE colors
    FUNCTION getColorValue(num) result(val)
        INTEGER(KIND=2) :: num
        INTEGER         :: val 
+       if (printRoutineNames) call writeOutDebug("getColorValue")
 
        val = colorList(num)%trueValue
 
@@ -71,6 +81,7 @@ MODULE colors
    FUNCTION getColorHex(num) result(val)
        INTEGER(KIND=2) :: num
        CHARACTER (6)   :: val 
+       if (printRoutineNames) call writeOutDebug("getColorHex")
 
        val = colorList(num)%hexValue
 
@@ -79,6 +90,7 @@ MODULE colors
    FUNCTION getColorBlue(num) result(val)
        INTEGER(KIND=2) :: num
        INTEGER(kind=2) :: val 
+       if (printRoutineNames) call writeOutDebug("getColorBlue")
 
        val = colorList(num)%RGB(3)
 
@@ -87,6 +99,7 @@ MODULE colors
    FUNCTION getColorGreen(num) result(val)
        INTEGER(KIND=2) :: num
        INTEGER(kind=2) :: val 
+       if (printRoutineNames) call writeOutDebug("getColorGreen")
 
        val = colorList(num)%RGB(2)
 
@@ -95,6 +108,7 @@ MODULE colors
    FUNCTION getColorRed(num) result(val)
        INTEGER(KIND=2) :: num
        INTEGER(kind=2) :: val 
+       if (printRoutineNames) call writeOutDebug("getColorRed")
 
        val = colorList(num)%RGB(1)
 
@@ -104,6 +118,7 @@ MODULE colors
         integer         :: bit24
         integer(4)      :: ind
         integer(2)      :: r
+        if (printRoutineNames) call writeOutDebug("c24btoC256")
 
         r = -1
         
@@ -124,6 +139,7 @@ MODULE colors
         integer(2)              :: r2, g2, b2
 
         character(60)           :: test
+        if (printRoutineNames) call writeOutDebug("getClosestColor")
 
         closest      = 0
         smallestDiff = 9223372036854775807!
@@ -162,6 +178,7 @@ MODULE colors
        INTEGER(KIND = 2)                 :: R2, G2, B2
        INTEGER                           :: smallest, otherWay
        TYPE(colorHolder)                 :: tempc 
+       if (printRoutineNames) call writeOutDebug("generateColors")
 
        theIndex = 0
        do br = 0, 3, 1
@@ -193,6 +210,7 @@ MODULE colors
    SUBROUTINE printPalette()
        INTEGER(KIND = 2)                 :: theIndex
        CHARACTER (40)                    :: msgString
+       if (printRoutineNames) call writeOutDebug("printPalette")
 
        open(19, FILE = "src/colorCodes.txt", action = 'WRITE', STATUS = "REPLACE") 
        do theIndex = 1, numOfColors, 1

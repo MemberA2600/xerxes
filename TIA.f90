@@ -20,6 +20,8 @@ MODULE TIA
     public :: TiaMaker, initTiaList, loadTIAFile, playTIAbyName, TIAchangeSavePlay, &
               playRandomTIA, changeTIAVolChanger, dropTIAList
 
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
+
     type :: state_t
         integer :: offset, count, f
         integer :: rate
@@ -110,6 +112,7 @@ MODULE TIA
 
     subroutine dropTIAList()
         integer(2)                :: ind, rc
+        if (printRoutineNames) call writeOutDebug("dropTIAList")
         
         if (allocated(tiaList) .EQV. .TRUE.) then
 
@@ -127,6 +130,7 @@ MODULE TIA
 
     subroutine changeTIAVolChanger(r)
             real :: r
+            if (printRoutineNames) call writeOutDebug("changeTIAVolChanger")
 
             if (r < 0.0) r = 0.0
             if (r > 2.0) r = 2.0
@@ -141,6 +145,7 @@ MODULE TIA
         integer(2)                                           :: stat
         integer(8)                                           :: ind, ind2 
         !character(40)                                        :: test
+        if (printRoutineNames) call writeOutDebug("compressTIA")
        
         allocate(d2(n * 3), stat = stat)
         if (stat /= 0) call displayDebug("Failed to allocate compressed TIA!")        
@@ -174,6 +179,7 @@ MODULE TIA
         integer(2)                                           :: stat
         integer(8)                                           :: ind, ind2 
         character(40)                                        :: test
+        if (printRoutineNames) call writeOutDebug("uncompressTIA")
        
         allocate(d2(n * 4), stat = stat)
         if (stat /= 0) call displayDebug("Failed to allocate uncompressed TIA!")        
@@ -206,7 +212,9 @@ MODULE TIA
         !character(40)                         :: tt
         
         !write(tt, "(I0, ' | ', I0)") size(tiaList), randInt(1, size(tiaList))
-        !call displayDebug(tt)     
+        !call displayDebug(tt) 
+        if (printRoutineNames) call writeOutDebug("playRandomTIA")
+    
         call tiaList(randInt(1, size(tiaList)))%playTiaSFX(chan) 
 
     end subroutine
@@ -215,6 +223,7 @@ MODULE TIA
         character(*)                          :: name
         integer(2)                            :: chan
         integer(2)                            :: ind
+        if (printRoutineNames) call writeOutDebug("playTIAbyName")
         
         do ind = 1, size(tiaList), 1
            if (tiaList(ind)%name == name) then
@@ -228,6 +237,7 @@ MODULE TIA
     subroutine initTiaList(n)
         integer(2)                   :: n
         integer(2)                   :: stat
+        if (printRoutineNames) call writeOutDebug("initTiaList")
 
         allocate(tiaList(n), stat = stat)
         if (stat /= 0) call displayDebug("Failed to allocate list of TiaSFX!")
@@ -241,6 +251,7 @@ MODULE TIA
         integer(8)                             :: siz
         integer(2)                             :: stat
         type(TIAHeader)                        :: header
+        if (printRoutineNames) call writeOutDebug("loadTIAFile")
 
         call loadBinary(trim(CWD()) // "\tia\" // fname, d, siz, .FALSE.)
         call makeTiaHeader(d, temp, header, siz)
@@ -263,6 +274,7 @@ MODULE TIA
         integer(2)                   :: L 
         integer(2)                   :: stat
         character(*)                 :: N
+        if (printRoutineNames) call writeOutDebug("initTIASfx")
 
         if (allocated(this%tones)) then
             deallocate(this%tones, stat = stat)
@@ -285,6 +297,7 @@ MODULE TIA
         character(*)                          :: N
         integer(2), dimension(:), allocatable :: bytes
         integer(2)                            :: ind, stat, ind2 
+        if (printRoutineNames) call writeOutDebug("createTIASfx")
 
         if (mod(size(bytes), 4) /= 0) then
             call displayDebug("Number of bytes is not dividable by 4!")
@@ -314,6 +327,7 @@ MODULE TIA
         logical                               :: copy
         integer                               :: ind2, newsize, adder
         character(40)                         :: test
+        if (printRoutineNames) call writeOutDebug("playTIASfx")
 
         do ind = 1, this%length, 1
            if (allocated(temp) .EQV. .TRUE.) then
@@ -383,6 +397,7 @@ MODULE TIA
 
     subroutine TIA_init(s)
         type(state_t), intent(out) :: s
+        if (printRoutineNames) call writeOutDebug("TIA_init")
 
         s%offset = 1      ! Fortran arrays are 1-based
         s%count  = 0
@@ -395,6 +410,7 @@ MODULE TIA
         integer, intent(in) :: C
         integer, allocatable :: poly(:)
         integer              :: stat, s, ind
+        if (printRoutineNames) call writeOutDebug("get_poly")
 
         if (allocated(poly)) then
             deallocate(poly, stat = stat)
@@ -465,6 +481,7 @@ MODULE TIA
         integer :: remaining
         integer :: idx
         integer, allocatable :: poly(:)
+        if (printRoutineNames) call writeOutDebug("TIA_generate")
 
         call get_poly(C, poly)
 
@@ -516,6 +533,7 @@ MODULE TIA
         integer :: F, V, C, L
         integer(kind=2), dimension(:), allocatable, intent(inout) :: out    
         integer :: stat, ind
+        if (printRoutineNames) call writeOutDebug("TIA_gen")
    
         allocate(buf(L), stat = stat)
         if (stat /= 0) call  displayDebug("Failed to allocate TIA-buffer!")
@@ -549,6 +567,7 @@ MODULE TIA
         integer :: F, V, C, L
         integer(kind=2), dimension(:), allocatable :: out 
         integer :: stat
+        if (printRoutineNames) call writeOutDebug("TIA_test")
 
         call TIA_gen(V, C, F, L, out)
         call TIA2Wav(out, 1)
@@ -567,6 +586,7 @@ MODULE TIA
        TYPE(WIN_MESSAGE)                       :: MESSAGE
        !character(10)                  :: msgString
        integer                                 :: c 
+       if (printRoutineNames) call writeOutDebug("TIAMaker")
 
        canKill = .FALSE. 
 
@@ -614,6 +634,7 @@ MODULE TIA
         character(NAME_MAX_LEN)   :: name
         integer                   :: L
         integer(1)                :: rc
+        if (printRoutineNames) call writeOutDebug("TIAchangeSavePlay")
 
         call WDialogGetStringA(ID_TIAInput, text)
         call WDialogGetString(ID_TIAName,  name)
@@ -650,6 +671,7 @@ MODULE TIA
         character(80)                          :: line
 
         character(40)                          :: test 
+        if (printRoutineNames) call writeOutDebug("TiaLoad")
 
         fname = FileDialog("tia\", .FALSE., "xxt ")    
         if (fname == "") return
@@ -689,6 +711,7 @@ MODULE TIA
         integer(8)                                            :: offset, dataLen
         integer(4)                                            :: stat
         type(TIAHeader), intent(inout)                        :: header
+        if (printRoutineNames) call writeOutDebug("makeTiaHeader")
 
         offset = 1
         call read4CharFromBin(d, siz, offset, header%fileTyp)  
@@ -713,6 +736,7 @@ MODULE TIA
         integer                                              :: stat, fromPoz, toPoz, ind, length, ind2, L    
         character                                            :: ch   
         character(10)                                        :: segment     
+        if (printRoutineNames) call writeOutDebug("inputBox2Data")
 
         if (allocated(d)) then
             deallocate(d, stat = stat)
@@ -768,6 +792,7 @@ MODULE TIA
         type(TIAHeader)                       :: header
         character(MAX_PATH_LEN)               :: fname
         character(40)                         :: test
+        if (printRoutineNames) call writeOutDebug("TiaSave")
 
         fname = FileDialog("tia\", .TRUE., "xxt ")    
         if (fname == "") return
@@ -811,6 +836,7 @@ MODULE TIA
         TYPE(Tiasfx)                          :: myTia 
         integer                               :: stat
         integer(2), dimension(:), allocatable :: d
+        if (printRoutineNames) call writeOutDebug("TiaPlay")
 
         call inputBox2Data(d)
         call myTia%createTIASfx("", d)

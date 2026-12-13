@@ -18,6 +18,7 @@ MODULE winFolderDialog
       private
       public :: browse_for_folder
        
+        logical, parameter        :: printRoutineNames = .FALSE.                                                  
         integer(c_int), parameter :: BIF_RETURNONLYFSDIRS = int(Z'0001', c_int)
         integer(c_int), parameter :: BIF_NEWDIALOGSTYLE   = int(Z'0040', c_int)
         integer(c_int), parameter :: BFFM_INITIALIZED     = 1
@@ -115,7 +116,8 @@ MODULE winFolderDialog
     
             integer(c_int)      :: res
             integer(c_intptr_t) :: dummy
-    
+            if (printRoutineNames) call writeOutDebug("bff_callback")
+
             if (umsg == BFFM_INITIALIZED) then
     
                 if (lpdata /= 0_c_intptr_t) then
@@ -138,7 +140,8 @@ MODULE winFolderDialog
             character(len=*), intent(out)      :: fstr
     
             integer :: i
-    
+            if (printRoutineNames) call writeOutDebug("c_to_f_string")
+
             fstr = ' '
     
             do i = 1, min(size(carr), len(fstr))
@@ -174,6 +177,7 @@ MODULE winFolderDialog
             integer(c_long)     :: hr
             integer             :: i
             integer             :: n
+            if (printRoutineNames) call writeOutDebug("browse_for_folder")
     
             n = len_trim(title)
     

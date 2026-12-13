@@ -23,6 +23,7 @@ MODULE wavePlayerWindow
     PUBLIC :: soundSettings, resetSoundSettings, checkForSoundSettingUpdates, &
               sendTheValues, getSoundSettings, setSoundSettings  
 
+    logical, parameter                      :: printRoutineNames = .FALSE.                                                  
     integer(2)                              :: sfxVolume   , musicVolume   , LPTAddress   , &
                                                sfxVolumeOld, musicVolumeOld, LPTAddressOld      
     logical                                 :: OPL2LPT, OPL2LPTOld, canKill
@@ -43,6 +44,8 @@ MODULE wavePlayerWindow
     subroutine getSoundSettings(bytes, ind)
         integer(2), dimension(:), allocatable  :: bytes
         integer(2)                             :: ind
+
+        if (printRoutineNames) call writeOutDebug("getSoundSettings")
 
         bytes(ind)     = int(sfxVolume  , 1)
         bytes(ind + 1) = int(musicVolume, 1)
@@ -65,6 +68,7 @@ MODULE wavePlayerWindow
         integer(2), dimension(:), allocatable  :: bytes
         integer(8)                             :: ind
         integer(1)                             :: version
+        if (printRoutineNames) call writeOutDebug("setSoundSettings")
 
         sfxVolume   = bytes(ind)
         musicVolume = bytes(ind + 1)
@@ -84,7 +88,8 @@ MODULE wavePlayerWindow
             musicVolume  = 100
             LPTAddress   = Z'0378'
             OPL2LPT      = .FALSE.
-    
+            if (printRoutineNames) call writeOutDebug("resetSoundSettings")
+
             call moveValuesToFields(oldSettings) 
             call moveValuesToFields(newSettings) 
 
@@ -92,6 +97,7 @@ MODULE wavePlayerWindow
 
     subroutine moveValuesToFields(group)
          type(SoundSettingsBuffer)              :: group   
+         if (printRoutineNames) call writeOutDebug("moveValuesToFields")
 
          group%opl2LPTSelected    = OPL2LPT      
          group%sfxVolTrk          = sfxVolume    
@@ -105,6 +111,7 @@ MODULE wavePlayerWindow
 
     subroutine moveFieldsToValues(group)
          type(SoundSettingsBuffer)              :: group   
+         if (printRoutineNames) call writeOutDebug("moveFieldsToValues")
 
          OPL2LPT                  = group%opl2LPTSelected
          sfxVolume                = group%sfxVolTrk
@@ -118,6 +125,7 @@ MODULE wavePlayerWindow
 
     subroutine MoveValuesToDialog()
          character(4)             :: temp
+         if (printRoutineNames) call writeOutDebug("MoveValuesToDialog")
 
          if (OPL2LPT) then
              call WDialogPutRadioButton(IDF_MusicRadio2)
@@ -139,6 +147,7 @@ MODULE wavePlayerWindow
          type(SoundSettingsBuffer) :: group   
          character(4)             :: temp
          integer(4)               :: choice
+         if (printRoutineNames) call writeOutDebug("moveDialogtoFields")
 
          call WDialogGetRadioButton(IDF_MusicRadio1, choice)
          group%opl2LPTSelected = (choice == 2)   
@@ -163,6 +172,8 @@ MODULE wavePlayerWindow
     end subroutine 
 
     subroutine sendTheValues()
+         if (printRoutineNames) call writeOutDebug("sendTheValues")
+
          call changeTIAVolChanger(     real(sfxVolume)   / 100)
          call changeAdlibVolumeChanger(real(musicVolume) / 100)
          call setLPTAddress(LPTAddress, OPL2LPT)
@@ -171,6 +182,7 @@ MODULE wavePlayerWindow
     function isPlaying(yes) result(r)
         logical     :: r
         logical     :: yes        
+        if (printRoutineNames) call writeOutDebug("isPlaying")
 
         if (yes .EQV. .TRUE.) then
             r = ( ((isMusicPlaying() .EQV. .TRUE.) .AND. (OPL2LPT .EQV. .FALSE.)) &
@@ -187,6 +199,7 @@ MODULE wavePlayerWindow
        !character(10)                  :: msgString
        integer                                 :: c 
        character(40)                           :: t  
+       if (printRoutineNames) call writeOutDebug("soundSettings")
 
        do
          if (WInfoDialog(CurrentDialog) == 0) exit
@@ -301,6 +314,8 @@ MODULE wavePlayerWindow
     end subroutine
 
     subroutine playPlayPlay()
+       if (printRoutineNames) call writeOutDebug("playPlayPlay")
+
        if (playingOnStartup .EQV. .TRUE.) then
            call continueToPlayA()  
        else
@@ -311,13 +326,16 @@ MODULE wavePlayerWindow
 
     end subroutine
 
-    subroutine stopStopStop()   
+    subroutine stopStopStop() 
+       if (printRoutineNames) call writeOutDebug("stopStopStop")
+  
        call stopMusic() 
        musicPlaying = .FALSE. 
     end subroutine    
 
     subroutine checkForSoundSettingUpdates()
         integer(1)              :: state
+       if (printRoutineNames) call writeOutDebug("checkForSoundSettingUpdates")
 
         call moveDialogtoFields(newSettings)
 
@@ -404,6 +422,7 @@ MODULE wavePlayerWindow
 
     subroutine enableDisableFields()
            integer(1)      :: state  
+           if (printRoutineNames) call writeOutDebug("enableDisableFields")
 
            if (newSettings%opl2LPTSelected) then            
                state = 1

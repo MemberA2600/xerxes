@@ -23,7 +23,7 @@ MODULE adlib
                                                   dropAdlibList, playRandomAdlib, changeAdlibVolumeChanger, &
                                                   chipStart, getMusicList 
                                                   
-                                                  
+    logical, parameter                         :: printRoutineNames = .FALSE.                                                  
     real                                       :: adlibVolumeChanger = 1.0    
 
     character(40)                              :: test 
@@ -84,6 +84,8 @@ MODULE adlib
          integer(2)                                                        :: ind, rc   
          character(NAME_MAX_LEN), dimension(:), allocatable, intent(inout) :: r   
          
+         if (printRoutineNames) call writeOutDebug("getMusicList")
+
          if (allocated(r)) then
              deallocate(r, stat = rc)
              if (rc /= 0) call displayDebug("Failed to deallocate musicList!")
@@ -103,6 +105,8 @@ MODULE adlib
         integer(8)                                           :: last
         integer(2), dimension(:), allocatable, intent(inout) :: buf
 
+        if (printRoutineNames) call writeOutDebug("volChange")
+
         do ind = 1, last, 1
            buf(ind) = buf(ind) * (adlibVolumeChanger ** 2)
            if (buf(ind) >  32767) buf(ind) =  32767  
@@ -113,11 +117,15 @@ MODULE adlib
 
     subroutine changeAdlibVolumeChanger(r)
         real        :: r
+
+        if (printRoutineNames) call writeOutDebug("changeAdlibVolumeChanger")
+
         adlibVolumeChanger = r
 
     end subroutine 
 
     subroutine playRandomAdlib()
+        if (printRoutineNames) call writeOutDebug("playRandomAdlib")
 
         call playAdlibbyName(adlibList(randInt(1, size(adlibList)))%name)
 
@@ -125,7 +133,9 @@ MODULE adlib
 
     subroutine dropAdlibList()    
         integer(1)              :: rc
-   
+
+        if (printRoutineNames) call writeOutDebug("dropAdlibList")
+
         if (allocated(adlibList  ) .EQV. .TRUE.) then
 
             deallocate(adlibList  , stat = RC)
@@ -137,6 +147,8 @@ MODULE adlib
     subroutine initAdlibList(num)
         integer(1)              :: rc
         integer(2)              :: num
+
+        if (printRoutineNames) call writeOutDebug("initAdlibList")
 
         if (allocated(adlibList)) then
             deallocate(adlibList, stat = RC)
@@ -155,6 +167,8 @@ MODULE adlib
         integer(2)                             :: ind, ind2, offset
         integer(2), dimension(:), allocatable  :: d
         integer(8)                             :: siz
+
+        if (printRoutineNames) call writeOutDebug("initAdlibList")
 
         ind2 = 0
 
@@ -197,6 +211,8 @@ MODULE adlib
     end subroutine
 
     subroutine chipStart()
+            if (printRoutineNames) call writeOutDebug("chipStart")
+
             adlibD%ind = 0
             last       = 0
 
@@ -212,6 +228,8 @@ MODULE adlib
         integer(2)                             :: stat
         integer(2), dimension(:), allocatable  :: d
         integer(8)                             :: offset, dataLen
+
+        if (printRoutineNames) call writeOutDebug("loadAdlibHeader")
 
         call loadBinary(trim(CWD()) // "\adlib\" // fname, d, siz, .TRUE.)
 
@@ -245,6 +263,8 @@ MODULE adlib
         integer(1)             :: ind
         !character(40)          :: test
 
+        if (printRoutineNames) call writeOutDebug("shortWaitCode2Mask")
+
         out = 0
         do ind = 1, 16, 1
            if (shortWaits(1, ind) == inp) then
@@ -261,6 +281,8 @@ MODULE adlib
         integer(2)             :: inp
         integer(2)             :: out
         integer(1)             :: ind
+
+        if (printRoutineNames) call writeOutDebug("shortWaitMask2Code")
 
         out = 0
         do ind = 1, 16, 1
@@ -287,6 +309,8 @@ MODULE adlib
         ! NumberOfBytes          : 8 bytes
         ! LoopByte               : 8 bytes
         ! Actual Len of Data    
+
+        if (printRoutineNames) call writeOutDebug("saveAdlibData")
 
         siz = 4 + 1 + len_trim(name) + 16 + adlibD%numOfBytes
 
@@ -320,12 +344,15 @@ MODULE adlib
     function getNumOfAdlibBytes() result(r)
          integer(8)     :: r   
          
+         if (printRoutineNames) call writeOutDebug("getNumOfAdlibBytes")
+
          r = adlibD%numOfBytes   
 
     end function    
 
     subroutine pauseAdlib(s)
          logical    :: s   
+         if (printRoutineNames) call writeOutDebug("pauseAdlib")
 
          call pauseThread("playMusic", s)        
          call pauseThread("playAdlib", s)
@@ -340,6 +367,7 @@ MODULE adlib
 
     subroutine initAdlibData()
          integer(2)           :: stat   
+         if (printRoutineNames) call writeOutDebug("initAdlibData")
 
          call pauseAdlib(.TRUE.)
 
@@ -366,6 +394,7 @@ MODULE adlib
 
     function getAdlibName() result(name)
          character(NAME_MAX_LEN)   :: name       
+         if (printRoutineNames) call writeOutDebug("getAdlibName")
 
          name = adlibD%name
 
@@ -379,6 +408,8 @@ MODULE adlib
 
          integer(2)                            :: stat   
          integer(8)                            :: ind
+
+         if (printRoutineNames) call writeOutDebug("fillAdlibData")
 
          if (len_trim(adlibName) > NAME_MAX_LEN) adlibName = adlibName(1:NAME_MAX_LEN)
 
@@ -407,6 +438,7 @@ MODULE adlib
 
       subroutine continueToPlayA()  
          integer(2)                            :: stat   
+         if (printRoutineNames) call writeOutDebug("continueToPlayA")
 
          call stopMusic() 
 
@@ -435,6 +467,7 @@ MODULE adlib
 
     subroutine playAdlib()
         integer(1)      :: rc
+        if (printRoutineNames) call writeOutDebug("playAdlib")
 
         if (adlibD%numOfBytes > 0) then
             if (last <= adlibD%ind) then
@@ -459,6 +492,7 @@ MODULE adlib
     subroutine buffer2Buffer()
         integer(8)                  :: lastIndex
         character(40)               :: test        
+        if (printRoutineNames) call writeOutDebug("buffer2Buffer")
 
         !call AppendSamples("argh.raw", adlibD%outBuffer)  
 
@@ -482,6 +516,7 @@ MODULE adlib
         integer(1)          :: RC
         integer(2)          :: smallWait
         !character(40)       :: tt
+        if (printRoutineNames) call writeOutDebug("generateAdlib")
 
         maxAllowed = bufferSize - bufferIndex + 1  
 
@@ -600,6 +635,7 @@ MODULE adlib
         integer(2)          :: smallWait
         real, parameter     :: oneSample = 1487.0 / 65535.0
         character(40)       :: t
+        if (printRoutineNames) call writeOutDebug("generateAdlibLPT")
 
         if (chipTimer%TimerEnded() .EQV. .FALSE.) return
 

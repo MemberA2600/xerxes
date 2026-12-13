@@ -11,6 +11,8 @@ module inpout
     PUBLIC      :: setLPTAddress, openIODLL, closeIODLL, getLptMode, initChip, &
                    writeReg, lightTest, isChipPlaying, IsInpOutDriverOpen         
 
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
+
     integer(2)      :: lptAddress = Z'0378'
     logical         :: OPL2LPT, chipPlay = .FALSE.
 
@@ -90,6 +92,7 @@ module inpout
 
     function isChipPlaying result(r)
         logical :: r
+        if (printRoutineNames) call writeOutDebug("isChipPlaying ")
         
         r = chipPlay
 
@@ -97,6 +100,7 @@ module inpout
 
     function getLptMode() result(r)
         logical :: r
+        if (printRoutineNames) call writeOutDebug("getLptMode")
 
         r = OPL2LPT    
 
@@ -105,6 +109,7 @@ module inpout
     subroutine setLPTAddress(addr, enabled)
         integer(2)  :: addr
         logical     :: enabled
+        if (printRoutineNames) call writeOutDebug("setLPTAddress")
 
         LPTAddress = addr
         OPL2LPT    = enabled
@@ -113,6 +118,7 @@ module inpout
 
     subroutine openIODLL()
          integer(1)      :: rc
+        if (printRoutineNames) call writeOutDebug("openIODLL")
 
         hLib = LoadLibrary("inpout32.dll" // c_null_char)
 
@@ -166,6 +172,7 @@ module inpout
 
     subroutine closeIODLL()
         integer(1)      :: rc
+        if (printRoutineNames) call writeOutDebug("closeIODLL")
 
         rc = FreeLibrary(hLib)
         if (rc == 0) call displayDebug("Failed to unload Inpout32!")
@@ -174,6 +181,7 @@ module inpout
 
     subroutine pauseThem(s)
          logical    :: s   
+         if (printRoutineNames) call writeOutDebug("pauseThem")
          
          call pauseThread("playAdlib", s)
          call pauseThread("playMusic", .TRUE.)
@@ -189,6 +197,7 @@ module inpout
     subroutine initChip(ending)
         integer(2)          ::  ind
         logical             ::  ending        
+        if (printRoutineNames) call writeOutDebug("initChip")
 
         call pauseThem(.TRUE.)
 
@@ -206,6 +215,7 @@ module inpout
         integer(1), dimension(3), parameter :: statics = (/ 12, 8, 12 /) 
         integer(2)                          :: lptCtrlPort, ind, val, test
         character(40)                       :: t            
+        if (printRoutineNames) call writeOutDebug("writeReg")
         
         !write(t, '(Z4.4, " | ", Z2.2, " | ", Z2.2)') lptAddress, reg, dat
 
@@ -236,6 +246,7 @@ module inpout
 
     subroutine lightTest()
         integer(2)          :: ind, num
+        if (printRoutineNames) call writeOutDebug("lightTest")
 
         call Out32(Z'0378', 0)
 

@@ -38,6 +38,8 @@ module opl3_mod
   implicit none
   private
 
+  logical, parameter :: printRoutineNames = .FALSE.                                                  
+
   integer, parameter :: i32 = selected_int_kind(9)
   integer, parameter :: i64 = selected_int_kind(18)
 
@@ -286,6 +288,7 @@ contains
 
   subroutine manualReset()
         integer(2) :: ind
+        if (printRoutineNames) call writeOutDebug("manualReset")
 
         ym3812%timer = 0        ! uint16_t
         ym3812%eg_timer = 0      ! uint64_t
@@ -388,6 +391,9 @@ contains
   pure function trunc_i16(x) result(r)
     integer(i32), intent(in) :: x
     integer(i32) :: r
+
+    !if (printRoutineNames) call writeOutDebug("trunc_i16")
+
     r = iand(x, 65535_i32)
     if (r >= 32768_i32) r = r - 65536_i32
   end function trunc_i16
@@ -398,6 +404,9 @@ contains
   pure function ashr(x, n) result(r)
     integer(i32), intent(in) :: x, n
     integer(i32) :: r
+
+    !if (printRoutineNames) call writeOutDebug("ashr")
+
     if (n <= 0) then
       r = x
     else if (x >= 0) then
@@ -415,6 +424,9 @@ contains
     type(opl3_chip), intent(in) :: chip
     integer(i32), intent(in) :: islot
     integer(i32) :: v
+
+    !if (printRoutineNames) call writeOutDebug("slot_mod_value")
+
     select case (chip%slot(islot)%mod_kind)
     case (MOD_FBMOD)
       v = chip%slot(chip%slot(islot)%mod_idx)%fbmod
@@ -429,6 +441,9 @@ contains
     type(opl3_chip), intent(in) :: chip
     integer(i32), intent(in) :: ich, k
     integer(i32) :: v
+
+    !if (printRoutineNames) call writeOutDebug("channel_out_value")
+
     if (chip%channel(ich)%out_kind(k) == OUT_SLOT) then
       v = chip%slot(chip%channel(ich)%out_idx(k))%out_
     else
@@ -440,6 +455,9 @@ contains
     type(opl3_chip), intent(in) :: chip
     integer(i32), intent(in) :: islot
     integer(i32) :: v
+
+    !if (printRoutineNames) call writeOutDebug("slot_trem_value")
+
     if (chip%slot(islot)%trem_is_tremolo) then
       v = chip%tremolo
     else
@@ -454,6 +472,9 @@ contains
   pure function OPL3_EnvelopeCalcExp(level_in) result(r)
     integer(i32), intent(in) :: level_in
     integer(i32) :: r, level, idx, shiftamt, val
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcExp")
+
     level = level_in
     if (level > 8191_i32) level = 8191_i32
     idx = iand(level, 255_i32)
@@ -465,6 +486,9 @@ contains
   pure function OPL3_EnvelopeCalcSin0(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_, neg
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin0")
+
     out_ = 0; neg = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 512_i32) /= 0) neg = 65535_i32
@@ -479,6 +503,9 @@ contains
   pure function OPL3_EnvelopeCalcSin1(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin1")
+
     out_ = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 512_i32) /= 0) then
@@ -494,6 +521,9 @@ contains
   pure function OPL3_EnvelopeCalcSin2(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin2")
+
     out_ = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 256_i32) /= 0) then
@@ -507,6 +537,9 @@ contains
   pure function OPL3_EnvelopeCalcSin3(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin3")
+
     out_ = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 256_i32) /= 0) then
@@ -520,6 +553,9 @@ contains
   pure function OPL3_EnvelopeCalcSin4(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_, neg
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin4")
+
     out_ = 0; neg = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 768_i32) == 256_i32) neg = 65535_i32
@@ -536,6 +572,9 @@ contains
   pure function OPL3_EnvelopeCalcSin5(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin5")
+
     out_ = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 512_i32) /= 0) then
@@ -551,6 +590,9 @@ contains
   pure function OPL3_EnvelopeCalcSin6(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, neg
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin6")
+
     neg = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 512_i32) /= 0) neg = 65535_i32
@@ -560,6 +602,9 @@ contains
   pure function OPL3_EnvelopeCalcSin7(phase_in, envelope) result(r)
     integer(i32), intent(in) :: phase_in, envelope
     integer(i32) :: r, phase, out_, neg
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalcSin7")
+
     out_ = 0; neg = 0
     phase = iand(phase_in, 1023_i32)
     if (iand(phase, 512_i32) /= 0) then
@@ -574,6 +619,9 @@ contains
   pure function envelope_sin(wf, phase, envelope) result(r)
     integer(i32), intent(in) :: wf, phase, envelope
     integer(i32) :: r
+
+    !if (printRoutineNames) call writeOutDebug("envelope_sin")
+
     select case (wf)
     case (0); r = OPL3_EnvelopeCalcSin0(phase, envelope)
     case (1); r = OPL3_EnvelopeCalcSin1(phase, envelope)
@@ -590,6 +638,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot
     integer(i32) :: ich, ksl
+
+    if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeUpdateKSL")
+
     ich = chip%slot(islot)%chan_idx
     ksl = ishft(kslrom(ishft(chip%channel(ich)%f_num, -6)), 2) &
         - ishft(8_i32 - chip%channel(ich)%block, 5)
@@ -603,6 +654,8 @@ contains
     integer(i32) :: ich
     integer(i32) :: nonzero, rate, rate_hi, rate_lo, reg_rate, ks
     integer(i32) :: eg_shift, shift, eg_rout, eg_inc, eg_off, reset
+
+    if (printRoutineNames) call writeOutDebug("OPL3_EnvelopeCalc")
 
     ich = chip%slot(islot)%chan_idx
 
@@ -713,6 +766,8 @@ contains
     integer(i32) :: ich, f_num, basefreq, rm_xor, n_bit, noise, phase
     integer(i32) :: range, vibpos
 
+    if (printRoutineNames) call writeOutDebug("OPL3_PhaseGenerate")
+
     ich = chip%slot(islot)%chan_idx
     f_num = chip%channel(ich)%f_num
 
@@ -781,6 +836,9 @@ contains
   subroutine OPL3_SlotWrite20(chip, islot, data)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, data
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotWrite20")
+
     chip%slot(islot)%trem_is_tremolo = (iand(ishft(data, -7), 1_i32) /= 0)
     chip%slot(islot)%reg_vib  = iand(ishft(data, -6), 1_i32)
     chip%slot(islot)%reg_type = iand(ishft(data, -5), 1_i32)
@@ -791,6 +849,9 @@ contains
   subroutine OPL3_SlotWrite40(chip, islot, data)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, data
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotWrite40")
+
     chip%slot(islot)%reg_ksl = iand(ishft(data, -6), 3_i32)
     chip%slot(islot)%reg_tl  = iand(data, 63_i32)
     call OPL3_EnvelopeUpdateKSL(chip, islot)
@@ -799,6 +860,9 @@ contains
   subroutine OPL3_SlotWrite60(chip, islot, data)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, data
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotWrite60")
+
     chip%slot(islot)%reg_ar = iand(ishft(data, -4), 15_i32)
     chip%slot(islot)%reg_dr = iand(data, 15_i32)
   end subroutine OPL3_SlotWrite60
@@ -806,6 +870,9 @@ contains
   subroutine OPL3_SlotWrite80(chip, islot, data)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, data
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotWrite80")
+
     chip%slot(islot)%reg_sl = iand(ishft(data, -4), 15_i32)
     if (chip%slot(islot)%reg_sl == 15_i32) chip%slot(islot)%reg_sl = 31_i32
     chip%slot(islot)%reg_rr = iand(data, 15_i32)
@@ -814,6 +881,9 @@ contains
   subroutine OPL3_SlotWriteE0(chip, islot, data)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, data
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotWriteE0")
+
     chip%slot(islot)%reg_wf = iand(data, 7_i32)
     if (chip%newm == 0) chip%slot(islot)%reg_wf = iand(chip%slot(islot)%reg_wf, 3_i32)
   end subroutine OPL3_SlotWriteE0
@@ -821,6 +891,9 @@ contains
   subroutine OPL3_SlotGenerate(chip, islot)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotGenerate")
+
     chip%slot(islot)%out_ = envelope_sin(chip%slot(islot)%reg_wf, &
         chip%slot(islot)%pg_phase_out + slot_mod_value(chip, islot), &
         chip%slot(islot)%eg_out)
@@ -830,6 +903,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot
     integer(i32) :: ich
+
+    if (printRoutineNames) call writeOutDebug("OPL3_SlotCalcFB")
+
     ich = chip%slot(islot)%chan_idx
     if (chip%channel(ich)%fb /= 0) then
       chip%slot(islot)%fbmod = trunc_i16(ashr( &
@@ -853,6 +929,9 @@ contains
   subroutine set_mod_zero(chip, islot)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot
+
+    if (printRoutineNames) call writeOutDebug("set_mod_zero")
+
     chip%slot(islot)%mod_kind = MOD_ZERO
     chip%slot(islot)%mod_idx = 0
   end subroutine set_mod_zero
@@ -860,6 +939,9 @@ contains
   subroutine set_mod_fbmod(chip, islot, src)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, src
+
+    if (printRoutineNames) call writeOutDebug("set_mod_fbmod")
+
     chip%slot(islot)%mod_kind = MOD_FBMOD
     chip%slot(islot)%mod_idx = src
   end subroutine set_mod_fbmod
@@ -867,6 +949,9 @@ contains
   subroutine set_mod_out(chip, islot, src)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot, src
+
+    if (printRoutineNames) call writeOutDebug("set_mod_out")
+
     chip%slot(islot)%mod_kind = MOD_OUT
     chip%slot(islot)%mod_idx = src
   end subroutine set_mod_out
@@ -874,6 +959,9 @@ contains
   subroutine set_out_zero(chip, ich, k)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich, k
+
+    if (printRoutineNames) call writeOutDebug("set_out_zero")
+
     chip%channel(ich)%out_kind(k) = OUT_ZERO
     chip%channel(ich)%out_idx(k) = 0
   end subroutine set_out_zero
@@ -881,6 +969,9 @@ contains
   subroutine set_out_slot(chip, ich, k, src)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich, k, src
+
+    if (printRoutineNames) call writeOutDebug("set_out_slot")
+
     chip%channel(ich)%out_kind(k) = OUT_SLOT
     chip%channel(ich)%out_idx(k) = src
   end subroutine set_out_slot
@@ -889,6 +980,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich
     integer(i32) :: k
+
+    if (printRoutineNames) call writeOutDebug("set_out_zero_all")
+
     do k = 1, 4
       call set_out_zero(chip, ich, k)
     end do
@@ -898,6 +992,8 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich
     integer(i32) :: pich, s0, s1, ps0, ps1
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelSetupAlg")
 
     s0 = chip%channel(ich)%slotz_idx(1)
     s1 = chip%channel(ich)%slotz_idx(2)
@@ -989,6 +1085,8 @@ contains
     integer(i32), intent(in) :: data
     integer(i32) :: ch6, ch7, ch8, chnum
 
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelUpdateRhythm")
+
     ch6 = 7; ch7 = 8; ch8 = 9   ! 1-based indices for C channels 6, 7, 8
 
     chip%rhy = iand(data, 63_i32)
@@ -1061,6 +1159,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich, data
     integer(i32) :: pich
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelWriteA0")
+
     if (chip%newm /= 0 .and. chip%channel(ich)%chtype == ch_4op2) return
     chip%channel(ich)%f_num = ior(iand(chip%channel(ich)%f_num, 768_i32), data)
     chip%channel(ich)%ksv = ior(ishft(chip%channel(ich)%block, 1), &
@@ -1080,6 +1181,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich, data
     integer(i32) :: pich
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelWriteB0")
+
     if (chip%newm /= 0 .and. chip%channel(ich)%chtype == ch_4op2) return
     chip%channel(ich)%f_num = ior(iand(chip%channel(ich)%f_num, 255_i32), &
         ishft(iand(data, 3_i32), 8))
@@ -1102,6 +1206,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich
     integer(i32) :: pich
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelUpdateAlg")
+
     chip%channel(ich)%alg = chip%channel(ich)%con
     if (chip%newm /= 0) then
       if (chip%channel(ich)%chtype == ch_4op) then
@@ -1127,6 +1234,9 @@ contains
   subroutine OPL3_ChannelWriteC0(chip, ich, data)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich, data
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelWriteC0")
+
     chip%channel(ich)%fb = ishft(iand(data, 14_i32), -1)
     chip%channel(ich)%con = iand(data, 1_i32)
     call OPL3_ChannelUpdateAlg(chip, ich)
@@ -1147,6 +1257,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich
     integer(i32) :: pich
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelKeyOn")
+
     if (chip%newm /= 0) then
       if (chip%channel(ich)%chtype == ch_4op) then
         pich = chip%channel(ich)%pair_idx
@@ -1168,6 +1281,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: ich
     integer(i32) :: pich
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelKeyOff")
+
     if (chip%newm /= 0) then
       if (chip%channel(ich)%chtype == ch_4op) then
         pich = chip%channel(ich)%pair_idx
@@ -1189,6 +1305,8 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: data
     integer(i32) :: bit, chnum, chnum_f
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ChannelSet4Op")
 
     do bit = 0, 5
       chnum = bit
@@ -1214,6 +1332,9 @@ contains
   pure function OPL3_ClipSample(sample) result(r)
     integer(i32), intent(in) :: sample
     integer(i32) :: r
+
+    !if (printRoutineNames) call writeOutDebug("OPL3_ClipSample")
+
     r = sample
     if (r > 32767_i32) then
       r = 32767_i32
@@ -1225,6 +1346,9 @@ contains
   subroutine OPL3_ProcessSlot(chip, islot)
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: islot
+
+    if (printRoutineNames) call writeOutDebug("OPL3_ProcessSlot")
+
     call OPL3_SlotCalcFB(chip, islot)
     call OPL3_EnvelopeCalc(chip, islot)
     call OPL3_PhaseGenerate(chip, islot)
@@ -1242,6 +1366,8 @@ contains
     integer(i32), intent(out) :: buf4(4)
     integer(i32) :: ii, accm, shift, widx
     integer(i32) :: mix(2)
+
+    if (printRoutineNames) call writeOutDebug("OPL3_Generate4Ch")
 
     buf4(2) = OPL3_ClipSample(chip%mixbuff(2))
     buf4(4) = OPL3_ClipSample(chip%mixbuff(4))
@@ -1340,6 +1466,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(out) :: buf(2)
     integer(i32) :: samples(4)
+
+    if (printRoutineNames) call writeOutDebug("OPL3_Generate")
+
     call OPL3_Generate4Ch(chip, samples)
     buf(1) = samples(1)
     buf(2) = samples(2)
@@ -1349,6 +1478,8 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(out) :: buf4(4)
     integer(i32) :: k
+
+    if (printRoutineNames) call writeOutDebug("OPL3_Generate4ChResampled")
 
     do while (chip%samplecnt >= chip%rateratio)
       chip%oldsamples = chip%samples
@@ -1367,6 +1498,9 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(out) :: buf(2)
     integer(i32) :: samples(4)
+
+    if (printRoutineNames) call writeOutDebug("OPL3_GenerateResampled")
+
     call OPL3_Generate4ChResampled(chip, samples)
     buf(1) = samples(1)
     buf(2) = samples(2)
@@ -1376,6 +1510,8 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: samplerate
     integer(i32) :: islot, ich, local_ch_slot, channum0, m
+
+    if (printRoutineNames) call writeOutDebug("OPL3_Reset")
 
     call manualReset()
 
@@ -1421,6 +1557,8 @@ contains
     type(opl3_chip), intent(inout) :: chip
     integer(i32), intent(in) :: reg, v
     integer(i32) :: high, regm
+
+    if (printRoutineNames) call writeOutDebug("OPL3_WriteReg")
 
     high = iand(ishft(reg, -8), 1_i32)
     regm = iand(reg, 255_i32)
@@ -1490,6 +1628,8 @@ contains
     integer(i32) :: writebuf_last, widx
     integer(i64) :: time1, time2
 
+    if (printRoutineNames) call writeOutDebug("OPL3_WriteRegBuffered")
+
     writebuf_last = chip%writebuf_last
     widx = writebuf_last + 1
 
@@ -1516,6 +1656,8 @@ contains
     integer(i32), intent(in) :: numsamples
     integer(i32) :: i, samples(4)
 
+    if (printRoutineNames) call writeOutDebug("OPL3_Generate4ChStream")
+
     do i = 1, numsamples
       call OPL3_Generate4ChResampled(chip, samples)
       sndptr1(2 * i)     = samples(1)
@@ -1531,6 +1673,8 @@ contains
     integer(i32), intent(in) :: numsamples
     integer(i32) :: i, buf(2)
 
+    if (printRoutineNames) call writeOutDebug("OPL3_GenerateStream")
+
     do i = 1, numsamples
       call OPL3_GenerateResampled(chip, buf)
       sndptr(2 * i - 1) = buf(1)
@@ -1545,6 +1689,8 @@ contains
     integer(2), intent(inout) :: sndptr(:)
     integer(i32), intent(in) :: numsamples
     integer(i32) :: i, buf(2)
+
+    if (printRoutineNames) call writeOutDebug("OPL3_GenerateStreamMono")
 
     do i = 1, numsamples, 1
       call OPL3_GenerateResampled(chip, buf)

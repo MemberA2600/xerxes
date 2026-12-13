@@ -25,7 +25,10 @@ MODULE sprite7up
                                      changeSprite, changeSpriteEditor, addPointerToLastSpritePoz, &
                                      checkCollision, addPointerByNameXY, layerBlocks, checkAllCollisions, &
                                      DROPALLUNITS, reorderPoz, checkForPossibleOverlaps, addPointerByName, &
-                                     SETPOINTERBYNAME, changeXY, getSpritePozNamesByType
+                                     SETPOINTERBYNAME, changeXY, getSpritePozNamesByType, renameAllByType, &
+                                     removeAllByTypeAndName
+
+    logical, parameter            :: printRoutineNames = .FALSE.                                                  
 
     type SpriteObj 
          integer(2)               :: w, h, spriteI
@@ -97,7 +100,8 @@ MODULE sprite7up
     subroutine changeXY(this, AddX, AddY)
         integer(2)          :: addX, addY                
         class(SpritePoz)    :: this
-        
+        if (printRoutineNames) call writeOutDebug("changeXY")
+
         this%x  = this%x  + addX 
         this%y  = this%y  + addY
         this%xw = this%xw + addX
@@ -132,6 +136,7 @@ MODULE sprite7up
         integer(8)                              :: ind   
         logical                                 :: cry     
         !character(30)                           :: test
+        if (printRoutineNames) call writeOutDebug("setPointerByName")
 
         do ind = 1, layerBlocks(b)%NextIndexP, 1
            !write(test, "(A, L)") layerBlocks(b)%pozList(ind)%name // ": ", layerBlocks(b)%pozList(ind)%objectD%triggerable             
@@ -160,14 +165,15 @@ MODULE sprite7up
         integer                  :: x1 , x2 , y1 , y2
         type(imageData), pointer :: iD2, iD1
         type(imageFile), pointer :: img
+        if (printRoutineNames) call writeOutDebug("checkForPossibleOverlaps")
 
         r = .FALSE.
 
         do ind = 1, layerBlocks(b)%nextIndexP, 1
            that => layerBlocks(b)%pozList(ind) 
-   
+  
            if (that%dontCountMe) cycle    
-
+           if (that%hitBoxW <= 0 .OR. that%hitBoxH <= 0) cycle
            if ((associated(layerblocks(that%bufferNum)%spriteList(that%ind)%imageF) .EQV. .FALSE.) .OR. &
                           (layerblocks(that%bufferNum)%spriteList(that%ind)%active  .EQV. .FALSE.)) cycle
 
@@ -189,12 +195,11 @@ MODULE sprite7up
            call calculateHBXY(that , x2, y2, layerblocks(that%bufferNum)%spriteList(that%ind)%w, &
                                              layerblocks(that%bufferNum)%spriteList(that%ind)%h)
 
-
            r = x1 < x2 + that%hitBoxW  .AND. &
                x2 < x1 + dummy%hitBoxW .AND. &
                y1 < y2 + that%hitBoxH  .AND. &
                y2 < y1 + dummy%hitBoxH
-     
+
            if (r .EQV. .FALSE.) cycle
 
            iD1 => img%img
@@ -212,6 +217,7 @@ MODULE sprite7up
     subroutine getHitBoxCenter(this, centerX, centerY)  
         class(SpritePoz)    :: this
         integer(4)          :: centerX, centerY
+        if (printRoutineNames) call writeOutDebug("getHitBoxCenter")
 
         call calculateHBXY(this, centerX, centerY, this%hitBoxW, this%hitBoxH)
 
@@ -227,6 +233,7 @@ MODULE sprite7up
 
         integer(4)       :: ind
         logical          :: colliding
+        if (printRoutineNames) call writeOutDebug("checkAllCollisions")
 
         colliding = .FALSE.
 
@@ -252,7 +259,8 @@ MODULE sprite7up
         logical          :: r, debug = .FALSE.
         integer          :: x1 , x2 , y1 , y2    
         type(imageData), pointer :: iD1, iD2
- 
+        if (printRoutineNames) call writeOutDebug("checkCollision")
+
         r = .FALSE.
     
         if (.NOT. (this%objectD%solid .AND. that%objectD%solid)) return
@@ -337,6 +345,7 @@ MODULE sprite7up
         integer(1)       :: bufferNum
     
         type(imageData), pointer :: iD1, iD2
+        if (printRoutineNames) call writeOutDebug("pixelColl")
 
         r = .FALSE.
 
@@ -393,6 +402,7 @@ MODULE sprite7up
         type(spritePoz), intent(in) :: sp
         integer, intent(out)        :: x, y
         integer(2)                  :: w, h
+        if (printRoutineNames) call writeOutDebug("calculateHBXY")
 
         select case(sp%hitBoxAlign)
         case(ALIGN_CENTER)  
@@ -415,7 +425,8 @@ MODULE sprite7up
     subroutine addPointerToLastSpritePoz(p, b)
         type(spritePoz), pointer, intent(inout) :: p
         integer(1)                              :: b        
-  
+        if (printRoutineNames) call writeOutDebug("addPointerToLastSpritePoz")
+
         p => layerBlocks(b)%pozList(layerBlocks(b)%nextIndexP)
   
     end subroutine
@@ -425,6 +436,7 @@ MODULE sprite7up
         integer(1)                              :: b  
         character(*)                            :: n
         integer(4)                              :: x, y, num      
+        if (printRoutineNames) call writeOutDebug("addPointerByNameXY")
 
         do num = 1, layerBlocks(b)%nextIndexP, 1
            if (n == layerBlocks(b)%pozList(num)%name .AND. & 
@@ -444,6 +456,7 @@ MODULE sprite7up
         integer(1)                              :: b  
         character(*)                            :: n
         integer(4)                              :: x, y, num      
+        if (printRoutineNames) call writeOutDebug("addPointerByName")
 
         do num = 1, layerBlocks(b)%nextIndexP, 1
            if (n == layerBlocks(b)%pozList(num)%name) then
@@ -459,6 +472,7 @@ MODULE sprite7up
     subroutine changeSpriteEditor(this, wind)
         class(spritePoz), intent(inout) :: this        
         logical                         :: wind
+        if (printRoutineNames) call writeOutDebug("changeSpriteEditor")
        
         call this%changeSprite(this%objectD%getEditorSprite(wind, .FALSE., &
              layerBlocks(this%bufferNum)%spriteList(this%ind)%imageF%name  ))
@@ -470,6 +484,7 @@ MODULE sprite7up
         character(*)                    :: imageName
         logical                         :: unique    
         integer(1)                      :: filter
+        if (printRoutineNames) call writeOutDebug("changeSprite")
 
         unique = layerBlocks(this%bufferNum)%spriteList(this%ind)%unique
         filter = layerBlocks(this%bufferNum)%spriteList(this%ind)%filter
@@ -487,6 +502,7 @@ MODULE sprite7up
     subroutine dropMySprite(this)
         class(spritePoz), intent(inout) :: this        
         integer(4)                      :: pozInd = 0
+        if (printRoutineNames) call writeOutDebug("dropMySprite")
 
         if  (layerBlocks(this%bufferNum)%spriteList(this%ind)%unique .EQV. .TRUE.) then 
             layerBlocks(this%bufferNum)%spriteList(this%ind)%active = .FALSE.
@@ -508,6 +524,7 @@ MODULE sprite7up
     subroutine killMe(this, reord)
         class(spritePoz), intent(inout) :: this        
         logical                         :: reord
+        if (printRoutineNames) call writeOutDebug("killMe")
 
         call this%dropMySprite()
         this%dontCountMe = .TRUE.
@@ -525,6 +542,7 @@ MODULE sprite7up
     subroutine addTempFilter(this, f, t)
         class(SpriteObj)        :: this
         integer(1)              :: f, t
+        if (printRoutineNames) call writeOutDebug("addTempFilter")
         
         if (this%tempFilter == -1 .OR. this%tempFilterCountDown <= t) then 
             this%tempFilter          = f
@@ -538,6 +556,7 @@ MODULE sprite7up
         integer(4)              :: x, y
         integer(2)              :: fly, typ, b
         integer(1)              :: filter    
+        if (printRoutineNames) call writeOutDebug("drawDrawDraw")
 
         filter = this%filter
         
@@ -582,6 +601,7 @@ MODULE sprite7up
         integer(4)              :: p
         integer(1)              :: b
         integer(4)              :: ind, res
+        if (printRoutineNames) call writeOutDebug("getPozInd")
 
         res = -1
 
@@ -600,6 +620,7 @@ MODULE sprite7up
         integer(4)              :: pozInd
         character(40)           :: test
         integer(2)              :: fly
+        if (printRoutineNames) call writeOutDebug("drawImage")
 
         if ((associated(this%imageF) .EQV. .FALSE.)  .OR. &
             (this%active             .EQV. .FALSE.)  .OR. pozInd == -1) return
@@ -659,6 +680,7 @@ MODULE sprite7up
         integer             :: waitTime
         character(*)        :: name
         integer(1)          :: num
+        if (printRoutineNames) call writeOutDebug("getWaitTime")
 
         if (len_trim(name) >= 5) then
             if (name(1:5) == "Water") then
@@ -690,6 +712,7 @@ MODULE sprite7up
 
     subroutine animateSprite(this)
        class(SpriteObj)        :: this
+       if (printRoutineNames) call writeOutDebug("animateSprite")
 
        if (this%imageF%img%numOfFrames > 1) then
             this%spriteI = this%spriteI + 1
@@ -717,6 +740,7 @@ MODULE sprite7up
 
         integer, dimension(:,:), allocatable :: l
         !character(40)                        :: test    
+        if (printRoutineNames) call writeOutDebug("addTempFiltertoAllByName")
 
         call getAllIndByName(b, n, l)
 
@@ -735,6 +759,7 @@ MODULE sprite7up
         integer                              :: ind, rc        
 
         integer, dimension(:,:), allocatable :: l
+        if (printRoutineNames) call writeOutDebug("addTempFiltertoAllByType")
 
         call getAllIndByType(b, typ, l)
         do ind = 1, size(l, 1), 1
@@ -754,7 +779,8 @@ MODULE sprite7up
         integer                                           :: l, i, iP
         integer(1)                                        :: rc
         character(*)                                      :: n
- 
+        if (printRoutineNames) call writeOutDebug("getAllIndByName")
+
         l = 0
 
         if (allocated(r)) then
@@ -801,6 +827,7 @@ MODULE sprite7up
         integer                                           :: l, i, iP    
         integer(1)                                        :: rc
         integer(4)                                        :: t
+        if (printRoutineNames) call writeOutDebug("getAllIndByType")
  
         l = 0
 
@@ -843,6 +870,7 @@ MODULE sprite7up
          integer(1)                                         :: typ, rc
          integer(4)                                         :: i, counter, b, iP
          character(NAME_MAX_LEN), dimension(:), allocatable :: list
+         if (printRoutineNames) call writeOutDebug("getSpritePozNamesByType")
 
          if (allocated(list)) then
            deallocate(list, stat = rc)   
@@ -887,6 +915,7 @@ MODULE sprite7up
     end subroutine
 
     subroutine offSetCorr()
+        if (printRoutineNames) call writeOutDebug("offSetCorr")
 
         if (xOffset < 0) xOffset = 0
         if (yOffset < 0) yOffset = 0
@@ -898,18 +927,21 @@ MODULE sprite7up
 
     function getOffsetX() result(r)
         integer(4)          :: r
+        if (printRoutineNames) call writeOutDebug("getOffsetX")
 
         r = xOffset 
     end function 
 
     function getOffsetY() result(r)
         integer(4)          :: r
+        if (printRoutineNames) call writeOutDebug("getOffsetY")
 
         r = yOffset     
     end function 
 
     subroutine setOffset(x, y)
         integer(4)          :: x, y
+        if (printRoutineNames) call writeOutDebug("setOffset")
         
         xOffset = x
         yOffset = y
@@ -920,6 +952,7 @@ MODULE sprite7up
 
     subroutine addToOffset(x, y)
         integer(4)          :: x, y
+        if (printRoutineNames) call writeOutDebug("addToOffset")
         
         xOffset = xOffset + x
         yOffset = yOffset + y
@@ -930,6 +963,7 @@ MODULE sprite7up
 
     subroutine setSize(w, h)
         integer(4)          :: w, h
+        if (printRoutineNames) call writeOutDebug("setSize")
 
         wSize = w
         hSize = h
@@ -943,6 +977,7 @@ MODULE sprite7up
         integer(1)      :: w
         logical         :: wind
         integer(4)      :: bufferN, ind
+        if (printRoutineNames) call writeOutDebug("setWeather")
 
         layerBlocks(LAYER_WEATHER)%spriteList(1)%active = .FALSE.
         
@@ -988,6 +1023,7 @@ MODULE sprite7up
     subroutine createSpriteObjWeather(spriteName, imageName, filter, gameObjName)
          character(*)  :: imageName, spriteName, gameObjName   
          integer(1)    :: filter
+         if (printRoutineNames) call writeOutDebug("createSpriteObjWeather")
 
          call createSpriteObj(spriteName, imageName, LAYER_WEATHER, 1, 1, filter, 0, .TRUE., gameObjName)
 
@@ -999,6 +1035,7 @@ MODULE sprite7up
          integer(1)    :: filter
          integer(2)    :: fly
          logical       :: unique
+         if (printRoutineNames) call writeOutDebug("createSpriteObjSky")
         
       !
       !  Sky units are basically ground units. If fly = 0, the main unit is the creature, but if it flies,
@@ -1014,6 +1051,7 @@ MODULE sprite7up
          integer(4)    :: x, y
          integer(1)    :: filter
          logical       :: unique
+         if (printRoutineNames) call writeOutDebug("createSpriteObjPlayGround")
 
          call createSpriteObj(spriteName, imageName, LAYER_PLAYGROUND, x, y, filter, 0, unique,gameObjName   )
 
@@ -1022,6 +1060,7 @@ MODULE sprite7up
     subroutine createSpriteObjBackGround(spriteName, imageName, filter, gameObjName)
          character(*)  :: imageName, spriteName, gameObjName   
          integer(1)    :: filter
+         if (printRoutineNames) call writeOutDebug("createSpriteObjBackGround")
 
          call createSpriteObj(spriteName, imageName, LAYER_BACKGROUND, 1, 1, filter, 0, .TRUE., gameObjName)
 
@@ -1035,6 +1074,7 @@ MODULE sprite7up
          integer(1)            :: rc
          integer(2)            :: fly
          logical               :: unique
+         if (printRoutineNames) call writeOutDebug("createSpriteObj")
   
          if (bufferNum /= LAYER_FOREGROUND .AND. bufferNum /= LAYER_INTERFACE &
        .AND. bufferNum /= LAYER_TRANSITION) then
@@ -1090,6 +1130,7 @@ MODULE sprite7up
          integer(1), parameter          :: FULL = 0, BOTTOM = 1
          integer(1)                     :: hitBoxTyp
          integer(2)                     :: w, h
+         if (printRoutineNames) call writeOutDebug("setHitBox")
 
          if (solid) then
              select case(poz%typFlag)
@@ -1143,6 +1184,7 @@ MODULE sprite7up
 
          type(SpriteObj), dimension(:), allocatable :: spriteListTemp
          type(spritePoz), dimension(:), allocatable :: pozListTemp
+         if (printRoutineNames) call writeOutDebug("AddSpriteThing")
 
          alreadyThere = .FALSE.
 
@@ -1258,6 +1300,7 @@ MODULE sprite7up
     subroutine dropAllUnits()
         integer(1)              :: b
         integer(8)              :: ind
+        if (printRoutineNames) call writeOutDebug("dropAllUnits")
         
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
@@ -1275,6 +1318,7 @@ MODULE sprite7up
         character(40)           :: test
         integer(2)              :: w, h
         integer(4)              :: num
+        if (printRoutineNames) call writeOutDebug("initBlockMaps")
         
         call setDimensions()
         xOffset   = 0
@@ -1320,6 +1364,7 @@ MODULE sprite7up
     end subroutine
 
     subroutine setDimensions()
+        if (printRoutineNames) call writeOutDebug("setDimensions")
 
         layerDimensions(LAYER_BACKGROUND,1) =   BLOCKMAP_1
         layerDimensions(LAYER_BACKGROUND,2) =   BLOCKMAP_FIX
@@ -1343,6 +1388,7 @@ MODULE sprite7up
 
     subroutine deAllocBlockMap(n)
         integer(1) :: rc, n
+        if (printRoutineNames) call writeOutDebug("deAllocBlockMap")
  
         deallocate(layerBlocks(n)%spriteList, stat = rc)
         if (rc /= 0) call displayDebug("Failed to deallocate spriteList!") 
@@ -1361,6 +1407,7 @@ MODULE sprite7up
         integer(2) :: x, y
         !character(40)       :: test
         logical    :: mapEditorActive
+        if (printRoutineNames) call writeOutDebug("putSpritesOnBuffer")
         
         call eraseBuff()
 
@@ -1391,6 +1438,7 @@ MODULE sprite7up
          integer(4)                   :: yhf 
 
          type(spritePoz)              :: tempPoz   
+         if (printRoutineNames) call writeOutDebug("reorderPoz")
 
          nCopy = n
 
@@ -1455,6 +1503,7 @@ MODULE sprite7up
         integer(4)              :: x, y
         integer(8)              :: ind
         logical                 :: r
+        if (printRoutineNames) call writeOutDebug("checkIfXYOccupied")
 
         r = .FALSE.
 
@@ -1469,6 +1518,39 @@ MODULE sprite7up
 
     end function 
 
+    subroutine renameAllByType(old, new, typ, layer)
+        character(*)           :: old, new
+        integer(1)             :: typ, layer
+        integer(8)             :: ind
+        if (printRoutineNames) call writeOutDebug("renameAllByType")
+
+        do ind = 1, size(layerBlocks(layer)%pozList), 1
+           if (layerBlocks(layer)%pozList(ind)%name == old .AND. layerBlocks(layer)%pozList(ind)%typFlag == typ) &
+               layerBlocks(layer)%pozList(ind)%name =  new 
+        end do
+
+    end subroutine
+
+    subroutine removeAllByTypeAndName(name, typ, layer)
+        character(*)           :: name
+        integer(1)             :: typ, layer
+        integer(8)             :: ind
+        logical                :: rem
+        if (printRoutineNames) call writeOutDebug("removeAllByTypeAndName")
+
+        rem = .FALSE.
+
+        do ind = 1, size(layerBlocks(layer)%pozList), 1
+           if (layerBlocks(layer)%pozList(ind)%name == name .AND. layerBlocks(layer)%pozList(ind)%typFlag == typ) then
+               call layerBlocks(layer)%pozList(ind)%killMe(.FALSE.)
+               rem = .TRUE.
+           end if  
+        end do
+
+        if (rem) call reorderPoz(layer)
+
+
+    end subroutine
 
 
 END MODULE sprite7up

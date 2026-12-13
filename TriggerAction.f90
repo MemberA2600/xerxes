@@ -25,7 +25,7 @@ MODULE TriggerAction
                                        getMapVarAsBool, getTyps, boolToIntStr, getOneMapOnlySettings, typText, &
                                        getAllActionNames 
   
-
+    logical, parameter                                       :: printRoutineNames = .FALSE.                                                  
     character(:), allocatable, target                        :: actionText, triggerText
 
     type allocStr
@@ -115,6 +115,7 @@ MODULE TriggerAction
         type(MapVar), pointer                :: p     
         logical                              :: o
         integer(2)                           :: v
+        if (printRoutineNames) call writeOutDebug("setMapVarAsInt")
 
         !call displayDebugNumTxt(n, v)
 
@@ -130,6 +131,7 @@ MODULE TriggerAction
         character(*)                         :: n, v
         type(MapVar), pointer                :: p     
         logical                              :: o
+        if (printRoutineNames) call writeOutDebug("setMapVarAsChar")
 
         call addOrSelectVar(n, p)
         p%oneMapOnly = o
@@ -143,6 +145,7 @@ MODULE TriggerAction
         type(MapVar), pointer                :: p     
         logical                              :: o
         integer(2)                           :: rc
+        if (printRoutineNames) call writeOutDebug("setMapVarAsBool")
 
         call addOrSelectVar(n, p)
 
@@ -170,6 +173,7 @@ MODULE TriggerAction
         character(*)                         :: n
         type(MapVar), pointer                :: p     
         integer(2)                           :: r
+        if (printRoutineNames) call writeOutDebug("getMapVarAsInt")
 
         call addOrSelectVar(n, p)
         if ((associated(p) .EQV. .FALSE.) .OR. p%var%typ /= VAR_INT) then
@@ -184,6 +188,7 @@ MODULE TriggerAction
         character(*)                         :: n
         type(MapVar), pointer                :: p     
         logical                              :: r
+        if (printRoutineNames) call writeOutDebug("getOneMapOnlySettings")
 
         call addOrSelectVar(n, p)
         if ((associated(p) .EQV. .FALSE.) .OR. p%var%typ /= VAR_INT) then
@@ -199,6 +204,7 @@ MODULE TriggerAction
         type(MapVar), pointer                :: p     
         integer(2)                           :: r
         character(:), allocatable            :: r2
+        if (printRoutineNames) call writeOutDebug("getMapVarAsBool")
 
         call addOrSelectVar(n, p)
         if ((associated(p) .EQV. .FALSE.) .OR. p%var%typ /= VAR_INT) then
@@ -223,6 +229,7 @@ MODULE TriggerAction
         character(*)                         :: n
         type(MapVar), pointer                :: p     
         character(:), allocatable            :: r
+        if (printRoutineNames) call writeOutDebug("getMapVarAsChar")
 
         call addOrSelectVar(n, p)
         if ((associated(p) .EQV. .FALSE.)) then
@@ -237,6 +244,7 @@ MODULE TriggerAction
         character(*)                         :: n
         type(MapVar), pointer, intent(inout) :: p
         integer(8)                           :: ind
+        if (printRoutineNames) call writeOutDebug("searchMapVar")
 
         nullify(p)
 
@@ -254,6 +262,7 @@ MODULE TriggerAction
         character(*)                         :: n
         type(MapVar), pointer, intent(inout) :: p
         integer(8)                           :: ind
+        if (printRoutineNames) call writeOutDebug("addOrSelectVar")
 
         nullify(p)
 
@@ -280,6 +289,7 @@ MODULE TriggerAction
     subroutine deleteMapVar(n)
         character(*)                         :: n
         integer(8)                           :: ind
+        if (printRoutineNames) call writeOutDebug("deleteMapVar")
 
         do ind = 1, size(mapVars), 1
            if (mapVars(ind)%name == n) then
@@ -293,6 +303,7 @@ MODULE TriggerAction
 
     subroutine initMapVars()
         integer(1)          :: rc
+        if (printRoutineNames) call writeOutDebug("initMapVars")
 
         if (allocated(mapVars)) return
 
@@ -305,6 +316,7 @@ MODULE TriggerAction
 
     subroutine defaultMapVars(from, to)
         integer(8)              :: from, to, ind
+        if (printRoutineNames) call writeOutDebug("defaultMapVars")
 
         if (allocated(mapVars) .EQV. .FALSE.) return
 
@@ -319,6 +331,7 @@ MODULE TriggerAction
     subroutine expandMapVars()
         integer(1)                              :: rc
         type(mapVar), dimension(:), allocatable :: temp    
+        if (printRoutineNames) call writeOutDebug("expandMapVars")
 
         if (allocated(mapVars) .EQV. .FALSE.) then
             call initMapVars()
@@ -336,6 +349,7 @@ MODULE TriggerAction
 
     subroutine eraseOneMapOnly()
         integer(8)              :: ind
+        if (printRoutineNames) call writeOutDebug("eraseOneMapOnly")
 
         do ind = 1, size(mapVars), 1
            if (mapVars(ind)%oneMapOnly) then
@@ -349,6 +363,7 @@ MODULE TriggerAction
     subroutine erase(this)
            class(var), intent(inout) :: this
            integer(1)                :: rc 
+           if (printRoutineNames) call writeOutDebug("erase")
 
            this%typ                  = VAR_NULL
            this%bool                 = .FALSE. 
@@ -363,6 +378,7 @@ MODULE TriggerAction
         class(var), intent(inout) :: this
         character(*), intent(in)  :: c
         integer                   :: rc, n, ind, pos
+        if (printRoutineNames) call writeOutDebug("setAsChar")
     
         call this%erase()
     
@@ -390,6 +406,7 @@ MODULE TriggerAction
            class(var), intent(inout) :: this
            integer(1)                :: rc  
            integer(2)                :: i 
+           if (printRoutineNames) call writeOutDebug("setAsInt")
 
            call this%erase()
            this%typ = VAR_INT
@@ -406,6 +423,7 @@ MODULE TriggerAction
         character(:), allocatable :: r
         integer                   :: n, ind, pos
         character(6)              :: intText
+        if (printRoutineNames) call writeOutDebug("getAsChar")
 
         if (.not. allocated(this%bytes)) then
             r = ''
@@ -450,6 +468,7 @@ MODULE TriggerAction
     function getAsInt(this) result(r)
            class(var), intent(inout) :: this
            integer(2)                :: r 
+           if (printRoutineNames) call writeOutDebug("getAsInt")
 
            r = this%bytes(1)
     end function
@@ -457,6 +476,7 @@ MODULE TriggerAction
     subroutine dropTriggerList(this)    
            class(triggerGroup), intent(inout) :: this 
            integer(1)                         :: rc 
+           if (printRoutineNames) call writeOutDebug("dropTriggerList")
   
            if (allocated(this%triggerList)) then
                deallocate(this%triggerList, stat=rc)
@@ -468,6 +488,7 @@ MODULE TriggerAction
     subroutine dropActionList(this)    
            class(actionGroup), intent(inout)  :: this 
            integer(1)                         :: rc 
+           if (printRoutineNames) call writeOutDebug("dropActionList")
   
            if (allocated(this%actionList)) then
                deallocate(this%actionList, stat=rc)
@@ -481,6 +502,7 @@ MODULE TriggerAction
            type(trigger)                            :: t 
            type(trigger), dimension(:), allocatable :: temp 
            integer(1)                               :: rc 
+           if (printRoutineNames) call writeOutDebug("addNewTrigger")
            
            if (allocated(this%triggerList)) then  
                allocate(temp(size(this%triggerList) + 1), stat = rc) 
@@ -505,6 +527,7 @@ MODULE TriggerAction
            type(action)                            :: a 
            type(action), dimension(:), allocatable :: temp 
            integer(1)                              :: rc 
+           if (printRoutineNames) call writeOutDebug("addNewAction")
             
            if (allocated(this%actionList)) then  
                allocate(temp(size(this%actionList) + 1), stat = rc) 
@@ -526,6 +549,7 @@ MODULE TriggerAction
     subroutine removeTriggersAndActions()
         integer(1)           :: rc
         integer              :: num
+        if (printRoutineNames) call writeOutDebug("removeTriggersAndActions")
 
         if (allocated(triggers)) then
             do num = 1, size(triggers)
@@ -551,6 +575,7 @@ MODULE TriggerAction
         integer(1)                                    :: rc
         type(triggerGroup)                            :: tg           
         type(triggerGroup), dimension(:), allocatable :: temp
+        if (printRoutineNames) call writeOutDebug("addNewTriggerGroup")
 
         if (allocated(triggers)) then
            allocate(temp(size(triggers) + 1), stat = rc) 
@@ -571,6 +596,7 @@ MODULE TriggerAction
         integer(1)                                    :: rc
         type(actionGroup)                             :: ag           
         type(actionGroup), dimension(:), allocatable  :: temp
+        if (printRoutineNames) call writeOutDebug("addNewActionGroup")
 
         if (allocated(actions)) then
            allocate(temp(size(actions) + 1), stat = rc) 
@@ -592,6 +618,7 @@ MODULE TriggerAction
        Integer(1)                                         :: at, maptype
        TYPE(WIN_MESSAGE)                                  :: MESSAGE
        logical                                            :: change
+       if (printRoutineNames) call writeOutDebug("triggerActionWindow")
 
        actionOrTrigger = at
 
@@ -659,6 +686,8 @@ MODULE TriggerAction
     END SUBROUTINE
 
     SUBROUTINE SetTheFieldNames()
+       if (printRoutineNames) call writeOutDebug("SetTheFieldNames")
+
        if (actionOrTrigger == TRIGGER_MODE) then
            CALL WDialogTitle(getWordInCurrentLang("manageTriggers"))
            CALL WDialogPutString(ID_TriggerChange, getWordInCurrentLang("changeToActions"))  
@@ -676,6 +705,8 @@ MODULE TriggerAction
 
 
     SUBROUTINE triggerActionLoop()
+        if (printRoutineNames) call writeOutDebug("triggerActionLoop")
+
         if (WinfoDialog(CurrentDialog) == IDD_TRIGGERS) then 
 
         end if
@@ -688,11 +719,11 @@ MODULE TriggerAction
 
     END SUBROUTINE
 
-
     subroutine importText()
         character(MAX_PATH_LEN) :: fname
         character(:), allocatable :: text
         integer :: unit, rc, closeRc, L
+        if (printRoutineNames) call writeOutDebug("importText")
     
         fname = FileDialog("", .FALSE., "txt ")
         if (fname == "") return
@@ -731,6 +762,7 @@ MODULE TriggerAction
         character(MAX_PATH_LEN)   :: fname
         character(:), allocatable :: text
         integer                   :: unit, rc, closeRc, L
+        if (printRoutineNames) call writeOutDebug("exportText")
     
         fname = FileDialog("", .TRUE., "txt ")
         if (fname == "") return
@@ -758,6 +790,7 @@ MODULE TriggerAction
         logical                   :: validate
         character(:), allocatable :: txtT, txtA, errorText
         integer(1)                :: rc, maptype
+        if (printRoutineNames) call writeOutDebug("compile")
 
         call removeTriggersAndActions()
         errorText      = ""
@@ -824,6 +857,7 @@ MODULE TriggerAction
         logical                   :: insideComment
         integer(2)                :: bracketLevel, groupNum
         integer(1)                :: rc, at, maptype
+        if (printRoutineNames) call writeOutDebug("compileOnePart")
 
         startInd       = 1
         insideComment  = .FALSE.
@@ -901,6 +935,7 @@ MODULE TriggerAction
         character(*)              :: txt
         integer(8)                :: i
         integer(2), intent(inout) :: bl 
+        if (printRoutineNames) call writeOutDebug("changeBL")
 
         if (txt(i:i) == paramsOpenChar ) bl = bl + 1 
         if (txt(i:i) == paramsCloseChar) bl = bl - 1 
@@ -911,6 +946,7 @@ MODULE TriggerAction
         character(*)                :: txt, op1, op2
         logical                     :: r
         integer(8)                  :: i
+        if (printRoutineNames) call writeOutDebug("escaped")
 
         r = .FALSE.
 
@@ -936,6 +972,7 @@ MODULE TriggerAction
         integer(2)                               :: countTriggerCloser, bracketLevel 
         character(:), allocatable                :: triggerPart, actionPart
         integer(1)                               :: rc, mapType
+        if (printRoutineNames) call writeOutDebug("processGroupT")
 
         countTriggerCloser         = 0 
         tempActionGroup%name       = ""
@@ -1031,6 +1068,7 @@ MODULE TriggerAction
         logical                                  :: OR
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
+        if (printRoutineNames) call writeOutDebug("processTriggers")
 
         actionNum    = 0
         startInd     = 1    
@@ -1110,6 +1148,7 @@ MODULE TriggerAction
         integer(2)                    :: ind
         integer(1)                    :: ind2, rc
         integer(1), dimension(3)      :: typs
+        if (printRoutineNames) call writeOutDebug("statement2Trigger")
 
         tempTrigger%OR = OR
 
@@ -1171,6 +1210,7 @@ MODULE TriggerAction
         integer(2)                    :: ind
         integer(1)                    :: ind2, rc
         integer(1), dimension(3)      :: typs
+        if (printRoutineNames) call writeOutDebug("statement2Action")
 
         do ind = 1, size(commandList), 1
            if (commandList(ind)%name == statementStruct%command) then
@@ -1248,6 +1288,7 @@ MODULE TriggerAction
         character(:), allocatable                :: statementText
         type(stStruct)                           :: statementStruct
         logical                                  :: callOnly
+        if (printRoutineNames) call writeOutDebug("processActions")
 
         actionNum    = 0
         startInd     = 1    
@@ -1333,6 +1374,7 @@ MODULE TriggerAction
         integer(1)                               :: commaNum
         integer(2)                               :: actionNum, groupNum
         integer(1)                               :: at, maptype
+        if (printRoutineNames) call writeOutDebug("fetchStatement")
 
         statementStruct%command = ""
 
@@ -1415,6 +1457,7 @@ MODULE TriggerAction
     function boolToIntStr(c) result(r)
         character(*)              :: c    
         character(:), allocatable :: r
+        if (printRoutineNames) call writeOutDebug("boolToIntStr")
 
         r = trim(adjustl(c))
 
@@ -1431,6 +1474,7 @@ MODULE TriggerAction
             closeActionChar // delimiterNormChar // delimiterOrChar // &
             paramsOpenChar // paramsCloseChar
         integer(1)                :: ind, outPos, textLen
+        if (printRoutineNames) call writeOutDebug("removeEscapes")
     
         textLen = len(txt)
         ind = 1
@@ -1455,6 +1499,7 @@ MODULE TriggerAction
         character(:), allocatable, intent(inout) :: errorText      
         integer(2)                               :: actionNum, groupNum
         integer(1)                               :: at, num, c, maptype    
+        if (printRoutineNames) call writeOutDebug("checkStatement")
 
         do ind = 1, size(commandList), 1 
            if (commandList(ind)%name == statementStruct%command) then
@@ -1519,6 +1564,7 @@ MODULE TriggerAction
         integer(1), dimension(:), allocatable              :: checkThese
         integer(1)                                         :: rc, num, typ, nnnum
         integer(1), dimension(3)                           :: currTyps
+        if (printRoutineNames) call writeOutDebug("extraCheck")
 
         onlyIntAlloved = .FALSE.
 
@@ -1583,6 +1629,7 @@ MODULE TriggerAction
         integer(1)                              :: rc
         integer(4)                              :: num
         logical                                 :: ingame
+        if (printRoutineNames) call writeOutDebug("getTyps")
 
         typs = VAR_NULL
         
@@ -1650,6 +1697,7 @@ MODULE TriggerAction
         integer                                            :: ind
         logical                                            :: found, skip
         character(:), allocatable                          :: bool
+        if (printRoutineNames) call writeOutDebug("checkParam")
 
         select case(paramType)
         case(VAR_INT)    
@@ -1738,6 +1786,7 @@ MODULE TriggerAction
         integer(1)                                         :: rc, typ
         character(NAME_MAX_LEN), dimension(:), allocatable :: list
         logical                                            :: new
+        if (printRoutineNames) call writeOutDebug("collectNames")
         
         if (allocated(list)) then
           deallocate(list, stat = rc)   
@@ -1765,6 +1814,7 @@ MODULE TriggerAction
         character(NAME_MAX_LEN), dimension(:), allocatable :: list
         integer(4)                                         :: num
 
+        if (printRoutineNames) call writeOutDebug("getAllActionNames")
 
         if (allocated(list)) then
           deallocate(list, stat = rc)   
@@ -1785,6 +1835,7 @@ MODULE TriggerAction
         type(MapVar), dimension(:), allocatable, intent(inout) :: list
         integer(4)                                             :: num, num2, c
         integer(1)                                             :: rc
+        if (printRoutineNames) call writeOutDebug("fetchAllSetVarsToMapVars")
         
         c = 0   
         if (allocated(actions)) then
@@ -1820,6 +1871,7 @@ MODULE TriggerAction
         character(NAME_MAX_LEN), dimension(:), allocatable, intent(inout) :: list
         integer(4)                                                        :: num, num2, c
         logical                                                           :: inGame
+        if (printRoutineNames) call writeOutDebug("getAllVariableNames")
 
         if (allocated(list)) then
           deallocate(list, stat = rc)   
@@ -1869,6 +1921,7 @@ MODULE TriggerAction
         character(*)            :: c
         integer(2)              :: r
         integer(1)              :: rc
+        if (printRoutineNames) call writeOutDebug("strToNum")
 
         read(c, *, iostat = rc) r
 
@@ -1880,7 +1933,8 @@ MODULE TriggerAction
         implicit none
         character(:), allocatable, intent(inout) :: txt
         integer :: i, kept
-    
+        if (printRoutineNames) call writeOutDebug("removeNewlines")
+
         if (.not. allocated(txt)) return
     
         kept = 0
@@ -1904,6 +1958,7 @@ MODULE TriggerAction
         integer(2), intent(in)                   :: groupNum 
         integer(8)                               :: counter, ind
         integer(1)                               :: mapType
+        if (printRoutineNames) call writeOutDebug("processGroupA")
 
         tempActionGroup%name       = ""
       
@@ -1951,6 +2006,7 @@ MODULE TriggerAction
         character(:), allocatable                :: eText
         character(*)                             :: extra, key
         character(4)                             :: groupSrt, actionSrt, paramSrt
+        if (printRoutineNames) call writeOutDebug("buildError")
         
         eText = trim(getWordInCurrentLang(key))
 
@@ -1994,6 +2050,7 @@ MODULE TriggerAction
         character(NAME_MAX_LEN), &
                    dimension(NUMBER_OF_STATEMENTPARAMS) :: paramStr
         logical                                         :: header
+        if (printRoutineNames) call writeOutDebug("loadSyntax")
 
         call loadBinary("syntax.xxs", bytes, L, .TRUE.)
 
@@ -2119,6 +2176,7 @@ MODULE TriggerAction
         character(:), allocatable :: r
         integer(1), dimension(3)  :: typs  
         logical                   :: ingame
+        if (printRoutineNames) call writeOutDebug("typText")
 
         r  = c // " ("
         typs = getTyps(c, ingame)

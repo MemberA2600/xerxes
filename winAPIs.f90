@@ -14,6 +14,7 @@ MODULE winAPIs
     PUBLIC :: CounterTimer, TimerEnded, TimerRestart, &
               AppendSamples, AppendOne, AppendOne2, AppendOne4, getDiffCheck
 
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
     integer, parameter :: i32 = selected_int_kind(9)
     integer, parameter :: i64 = selected_int_kind(18)
 
@@ -44,6 +45,7 @@ MODULE winAPIs
      function getDiffCheck(this) result(r)
         class(CounterTimer), intent(inout) :: this    
         integer(8)      :: r
+        if (printRoutineNames) call writeOutDebug("getDiffCheck")
 
         r = this%diffCheck
 
@@ -51,6 +53,7 @@ MODULE winAPIs
 
      subRoutine timerInit(this)
         class(CounterTimer), intent(inout) :: this    
+        if (printRoutineNames) call writeOutDebug("timerInit")
 
         this%diffCheck = 0 
         this%started   = 0 
@@ -61,6 +64,7 @@ MODULE winAPIs
      subRoutine timerStart(this, diffCheck)
         class(CounterTimer), intent(inout) :: this    
         integer(8)                         :: diffCheck
+        if (printRoutineNames) call writeOutDebug("timerStart")
 
         call this%timerRestart()
         this%diffCheck = diffCheck 
@@ -70,6 +74,7 @@ MODULE winAPIs
 
      subRoutine timerRestart(this)
         class(CounterTimer), intent(inout) :: this    
+        if (printRoutineNames) call writeOutDebug("timerRestart")
 
         !this%trials  = 0
         this%started = getTime()
@@ -81,6 +86,7 @@ MODULE winAPIs
         LOGICAL                            :: ended 
         integer(8)                         :: now
         character(100)                     :: text 
+        if (printRoutineNames) call writeOutDebug("TimerEnded")
 
         if (this%diffCheck > 0) then         
             now = getTime()
@@ -89,17 +95,6 @@ MODULE winAPIs
         else
             ended = .TRUE.
         end if    
-
-        !if (ended .EQV. .TRUE.) then
-        !    this%trials    = 0 
-        !else
-        !    this%trials    = this%trials + 1
-
-        !    if (this%trials >= this%diffCheck) then
-        !        call this%timerRestart()            
-        !        ended = .TRUE.
-        !    end if
-        !end if
 
      end function   
 
@@ -111,7 +106,7 @@ MODULE winAPIs
         integer(2), intent(in)   :: data(:)
     
         integer :: unit
-    
+        if (printRoutineNames) call writeOutDebug("AppendSamples")
         unit = 49
     
         open( &
@@ -136,6 +131,7 @@ MODULE winAPIs
         integer(1), intent(in)   :: data
     
         integer :: unit
+        if (printRoutineNames) call writeOutDebug("AppendOne")
     
         unit = 49
     
@@ -161,7 +157,8 @@ MODULE winAPIs
         integer(2), intent(in)   :: data
     
         integer :: unit
-    
+        if (printRoutineNames) call writeOutDebug("AppendOne2")
+   
         unit = 49
     
         open( &
@@ -186,6 +183,7 @@ MODULE winAPIs
         integer(i32), intent(in)   :: data
     
         integer :: unit
+        if (printRoutineNames) call writeOutDebug("AppendOne4")
     
         unit = 49
     

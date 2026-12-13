@@ -16,7 +16,8 @@ MODULE FolderParser
       IMPLICIT NONE  
 
       PRIVATE
-      PUBLIC :: getFolder
+      PUBLIC             :: getFolder
+      logical, parameter :: printRoutineNames = .FALSE.                                                  
 
       CONTAINS
       
@@ -26,6 +27,7 @@ MODULE FolderParser
           INTEGER(KIND=INT_PTR_KIND( )) :: hndl
           INTEGER                       :: NN,n,i
           character(MAX_PATH_LEN)       :: dirName
+          if (printRoutineNames) call writeOutDebug("getFolder")
             
           call WindowOutStatusBar(1, trim(folder) // '\*.' // (trim(extension)))       
 

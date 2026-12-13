@@ -24,6 +24,8 @@ MODULE inputReader
                            restoreKeyButtons, restoreJoyButtons, getControllerSettings, &
                            setControllerSettings, pickColorFromScreen, getInGameControl, isAKeyPressed
 
+    logical, parameter  :: printRoutineNames = .FALSE.                                                  
+
     logical             :: canKill, justACancel
     integer(2)          :: lastPressedKey
 
@@ -133,6 +135,7 @@ MODULE inputReader
     subroutine getControllerSettings(bytes, ind)
         integer(2), dimension(:), allocatable  :: bytes
         integer(2)                             :: ind, ind2
+        if (printRoutineNames) call writeOutDebug("getControllerSettings")
  
         bytes(ind)      = int(joyDiffSaved, 1) 
         
@@ -148,6 +151,7 @@ MODULE inputReader
         integer(2), dimension(:), allocatable  :: bytes
         integer(2)                             :: ind, ind2
         integer(1)                             :: version 
+        if (printRoutineNames) call writeOutDebug("setControllerSettings")
 
         joyDiffSaved    = bytes(ind) 
       
@@ -161,6 +165,7 @@ MODULE inputReader
 
     subroutine openJoyDLL()
         !character(40)           :: ttt
+        if (printRoutineNames) call writeOutDebug("openJoyDLL")
 
         hLib = LoadLibrary("xinput1_3.dll" // c_null_char)
 
@@ -193,6 +198,7 @@ MODULE inputReader
     subroutine closeJoyDLL()
         integer(BOOL)      :: rc
         !character(40)           :: ttt
+        if (printRoutineNames) call writeOutDebug("closeJoyDLL")
 
         !nullify(XInput)
 
@@ -208,6 +214,7 @@ MODULE inputReader
        INTEGER                                 :: ITYPE
        TYPE(WIN_MESSAGE)                       :: MESSAGE
        integer                                 :: c 
+       if (printRoutineNames) call writeOutDebug("inputWindow")
 
        canKill = .FALSE. 
        do
@@ -293,6 +300,7 @@ MODULE inputReader
         integer(2)              :: r
         TYPE(WIN_MESSAGE)       :: MESSAGE
         integer                 :: iType
+        if (printRoutineNames) call writeOutDebug("pickColorFromScreen")
 
         r = 0
         pixelColor = -1 
@@ -335,6 +343,7 @@ MODULE inputReader
         integer             :: X , Y
         real                :: rX, rY
         character(40)       :: text
+        if (printRoutineNames) call writeOutDebug("getPixelColor")
 
         rc = GetCursorPos(mousePos)
         
@@ -368,6 +377,7 @@ MODULE inputReader
         integer(4)             :: buttonID
         integer(4)             :: buttonArrayID, ind 
         logical                :: pressed
+        if (printRoutineNames) call writeOutDebug("assignKey")
 
         buttonArrayID          = buttonID - ID_AssignLeftKey + 1
         call WindowOutStatusBar(1, getWordInCurrentLang("pressButton"))       
@@ -411,6 +421,7 @@ MODULE inputReader
         logical                :: pressed
         integer(1)             :: dominantJoy
         !character(40)          :: tt
+        if (printRoutineNames) call writeOutDebug("assignJoy")
 
         buttonArrayID          = buttonID - ID_AssignLeftKey + 1
         call WindowOutStatusBar(1, getWordInCurrentLang("useJoy"))       
@@ -456,9 +467,9 @@ MODULE inputReader
 
     function getDominantJoy() result(joyVal)
         integer(1)          :: joyVal, ind
+        if (printRoutineNames) call writeOutDebug("getDominantJoy")
 
         joyVal = 0
-
 
         do ind = 1, size(joyButton), 1
         
@@ -479,6 +490,8 @@ MODULE inputReader
 
 
     subroutine restoreAll()
+        if (printRoutineNames) call writeOutDebug("restoreAll")
+
         joyDiff     = 15
     
         call WDialogPutInteger( IDF_JoySenseVal, joyDiff)
@@ -493,6 +506,7 @@ MODULE inputReader
     end subroutine
 
     subroutine restoreKeyButtons()
+        if (printRoutineNames) call writeOutDebug("restoreKeyButtons")
 
         buttons(1)  = getValueOfName("LEFT ARROW")
         buttons(2)  = getValueOfName("RIGHT ARROW")
@@ -508,6 +522,7 @@ MODULE inputReader
     end subroutine
 
     subroutine restoreJoyButtons()
+        if (printRoutineNames) call writeOutDebug("restoreJoyButtons")
 
         buttons(11)  = getValueOfJoyName("LEFT")
         buttons(12)  = getValueOfJoyName("RIGHT")
@@ -524,6 +539,7 @@ MODULE inputReader
     function getValueOfJoyName(n) result(v)
         character(*)            :: n
         integer(1)              :: v        
+        if (printRoutineNames) call writeOutDebug("getValueOfJoyName")
 
         select case(n)
         case("LEFT")
@@ -554,6 +570,7 @@ MODULE inputReader
 
     subroutine addTextToKeyButtons()
         integer(2)               :: ind
+        if (printRoutineNames) call writeOutDebug("addTextToKeyButtons")
 
         do ind = 0, 9, 1
             CALL WDialogPutString(ind + ID_AssignLeftKey, getKeyName(buttons(ind + 1)))  
@@ -563,6 +580,7 @@ MODULE inputReader
 
     subroutine addTextToJoyButtons()
         integer(2)               :: ind
+        if (printRoutineNames) call writeOutDebug("addTextToJoyButtons")
 
         do ind = 10, 19, 1
             CALL WDialogPutString(ind + ID_AssignLeftKey, getJoyName(buttons(ind + 1)))  
@@ -573,6 +591,7 @@ MODULE inputReader
     function getValueOfName(n) result(v)
         character(*)             :: n
         integer(2)               :: ind, v
+        if (printRoutineNames) call writeOutDebug("getValueOfName")
 
         v = 0
         do ind = 1, n_special, 1
@@ -589,6 +608,7 @@ MODULE inputReader
         logical           :: found
         integer           :: i
         integer(2)        :: val
+        if (printRoutineNames) call writeOutDebug("getKeyName")
 
         select case(val) 
         case(0)  
@@ -625,6 +645,7 @@ MODULE inputReader
     function getJoyName(val) result(joyname)
         integer(2)        :: val
         character(len=12) :: joyName
+        if (printRoutineNames) call writeOutDebug("getJoyName")
 
         select case(val)
         case(IND_JOY_LEFT)
@@ -655,6 +676,7 @@ MODULE inputReader
 
     subroutine checkOnInputSettings()
         integer(4)        :: tempTrk, tempVal  
+        if (printRoutineNames) call writeOutDebug("checkOnInputSettings")
 
         CALL WDialogPutString(IDF_Pressed, getKeyName(lastPressedKey))  
         
@@ -743,6 +765,7 @@ MODULE inputReader
         integer             :: vk
         integer(c_short)    :: state
         logical             :: found
+        if (printRoutineNames) call writeOutDebug("readInput")
 
         found = .false.
     
@@ -770,6 +793,7 @@ MODULE inputReader
         integer(4)          :: rc, diff1024
         type(XINPUT_STATE)  :: jstate
         integer(1)          :: ind
+        if (printRoutineNames) call writeOutDebug("readJoystick")
 
         rc = XInput(0, jstate)
         
@@ -854,6 +878,7 @@ MODULE inputReader
         integer(4)          :: vk
         logical             :: r
         integer(c_short)    :: state
+        if (printRoutineNames) call writeOutDebug("isAKeyPressed")
 
         r = .FALSE.
         state = GetAsyncKeyState(vk)
@@ -869,6 +894,7 @@ MODULE inputReader
         integer(1)          :: b, joyB 
         integer(4)          :: vk 
         integer(c_short)    :: state
+        if (printRoutineNames) call writeOutDebug("getInGameControl")
 
         r = .FALSE.
 

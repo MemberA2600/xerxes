@@ -11,6 +11,8 @@ MODULE screen
     PUBLIC    :: initScreenBuff, eraseBuff, initRealScreen,  &
                  getGameScreenSize, buffer2Real, setBufferPixel, &
                  displayPalette, getBufferPixel, drawRectangle
+
+    logical, parameter              :: printRoutineNames = .FALSE.                                                  
              
     INTEGER(KIND = 4), DIMENSION(:,:,:), &
                        ALLOCATABLE  :: screenBuffers
@@ -36,6 +38,7 @@ MODULE screen
         logical    :: fill, caller
 
         integer(4) :: indX, indY
+        if (printRoutineNames) call writeOutDebug("drawRectangle")
 
         do indY = y, y + h, 1 
            if (indY == y .OR. indY == y + h) then
@@ -66,6 +69,7 @@ MODULE screen
     SUBROUTINE initScreenBuff(numOfLayers)
         INTEGER(KIND = 2) :: numOfLayers    
         INTEGER(KIND = 4) :: stat
+        if (printRoutineNames) call writeOutDebug("initScreenBuff")
 
         if (allocated(screenBuffers)) deallocate(screenBuffers, stat = stat)
         
@@ -87,6 +91,8 @@ MODULE screen
     END SUBROUTINE initScreenBuff
 
     SUBROUTINE eraseBuff()   
+         if (printRoutineNames) call writeOutDebug("eraseBuff")
+
          dontDelete = .FALSE.
          screenBuffers = -1
 
@@ -94,6 +100,7 @@ MODULE screen
  
     SUBROUTINE testPattern1()
         INTEGER(KIND = 2) :: X, Y
+         if (printRoutineNames) call writeOutDebug("testPattern1")
 
         !write(msgString, '("Starter: ", I0)') test
         !call displayDebug(msgString) 
@@ -119,6 +126,7 @@ MODULE screen
 
     SUBROUTINE testPattern2()
         INTEGER(KIND = 2) :: X, Y
+         if (printRoutineNames) call writeOutDebug("testPattern2")
 
         slow = slow + 1
         if (mod(slow, 8) == 0) then
@@ -145,6 +153,7 @@ MODULE screen
 
     SUBROUTINE testPattern3()
         INTEGER(KIND = 2) :: X, Y
+        if (printRoutineNames) call writeOutDebug("testPattern3")
 
         !slow = slow + 1
         !if (mod(slow, 2) == 0) then
@@ -172,6 +181,7 @@ MODULE screen
         integer(2)      :: gridX, gridY, w, h, c, cI
         integer(2)      :: x, y
         character(40)   :: t
+        if (printRoutineNames) call writeOutDebug("displayPalette")
 
         dontDelete = .TRUE.
 
@@ -205,6 +215,7 @@ MODULE screen
     function   getBufferPixel(n, x, y) result(p)
         integer(2) :: n, x, y       
         integer(2) :: p
+        if (printRoutineNames) call writeOutDebug("getBufferPixel")
 
         if (x < 1 .OR. x > wOfScreenBuffer .OR. y < 1 .OR. y > hOfScreenBuffer ) then
             p = -1
@@ -216,7 +227,8 @@ MODULE screen
 
     subroutine setBufferPixel(n, x, y, c)
         integer(2) :: n, x, y, c
-        
+        if (printRoutineNames) call writeOutDebug("setBufferPixel")
+
         dontDelete = .FALSE.
 
         if (x < 1 .OR. x > wOfScreenBuffer .OR. y < 1 .OR. y > hOfScreenBuffer ) return
@@ -230,6 +242,7 @@ MODULE screen
     SUBROUTINE initRealScreen(w, h)
         INTEGER(KIND = 4) :: w, h  
         INTEGER(KIND = 4) :: stat
+        if (printRoutineNames) call writeOutDebug("initRealScreen")
 
         !if (allocated(realScreen)) deallocate(realScreen, stat = stat)
         if (allocated(screenData)) deallocate(screenData , stat = stat)
@@ -263,6 +276,7 @@ MODULE screen
 
     FUNCTION getGameScreenSize () result(s)
         INTEGER(KIND = 2), DIMENSION(2) :: s
+        if (printRoutineNames) call writeOutDebug("getGameScreenSize ")
 
         s = screenSize
 
@@ -273,6 +287,7 @@ MODULE screen
         INTEGER(kind=4)  :: layerIndex, lineIndex, pixelIndex, srcLineIndex, srcPixelIndex          
         INTEGER          :: counter 
         character(40)    :: test
+        if (printRoutineNames) call writeOutDebug("buffer2Real")
 
         all2One = -1       
       

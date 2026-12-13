@@ -25,8 +25,9 @@ MODULE subs
                            CWD, setCWD, getScreenSizeId, getSpeed, getDir, getLastOK, &
                            stringHas, WDialogGetStringA, isNum 
 
-      CHARACTER(20)     :: msgString
-      INTEGER(KIND = 1) :: speed, timer, screenSize
+      logical, parameter      :: printRoutineNames = .FALSE.                                                  
+      CHARACTER(20)           :: msgString
+      INTEGER(KIND = 1)       :: speed, timer, screenSize
       CHARACTER(MAX_PATH_LEN) :: CWDReal  
 
       CONTAINS  
@@ -34,6 +35,8 @@ MODULE subs
       function isNum(c, negativeAllowed) result(r)
           character(*)   :: c
           logical        :: r, negativeAllowed  
+
+          if (printRoutineNames) call writeOutDebug("isNum")
 
           r = .FALSE.  
 
@@ -51,6 +54,7 @@ MODULE subs
            integer                                  :: i, L
            character(:), allocatable, intent(inout) :: d
            integer(1)                               :: rc 
+           if (printRoutineNames) call writeOutDebug("WDialogGetStringA")
 
            if (allocated(d)) then 
                deallocate(d, stat = rc) 
@@ -69,6 +73,7 @@ MODULE subs
       function stringHas(full, part) result(r)
           character(*), intent(in) :: full, part
           logical                  :: r
+          if (printRoutineNames) call writeOutDebug("stringHas")
         
           r = index(trim(full), trim(part)) > 0
       end function  
@@ -76,6 +81,7 @@ MODULE subs
       function CWD() result(r)
            character(MAX_PATH_LEN) :: r
            integer                 :: l    
+           if (printRoutineNames) call writeOutDebug("CWD")
         
            r = CWDReal 
 
@@ -84,6 +90,7 @@ MODULE subs
       subroutine setCWD()
            character(MAX_PATH_LEN) :: r
            integer                 :: l    
+           if (printRoutineNames) call writeOutDebug("setCWD")
         
            l = GetCurrentDirectory(260, CWDReal)
            CWDReal(l + 1:MAX_PATH_LEN) = ""
@@ -98,6 +105,7 @@ MODULE subs
            logical                                 :: selected
 
            logical :: ok
+           if (printRoutineNames) call writeOutDebug("getDir")
             
            ok    = browse_for_folder(getWordInCurrentLang('selectFolder'), dir, d)
            dname = trim(d) 
@@ -114,6 +122,7 @@ MODULE subs
             character(4)                            :: typ
             character(40)                           :: title, ftyp 
             logical                                 :: invert
+            if (printRoutineNames) call writeOutDebug("FileDialog")
 
             typeList(1,1) = 'wave'
             typelist(1,2) = trim(getWordInCurrentLang('waveFiles')) //'|*.wav|'
@@ -189,6 +198,7 @@ MODULE subs
       subroutine dFile(fname)
             character(MAX_PATH_LEN)                 :: fname  
             integer                                 :: ios, unit
+            if (printRoutineNames) call writeOutDebug("dFile")
 
             unit = 19
 
@@ -202,6 +212,8 @@ MODULE subs
 
       SUBROUTINE setSpeed(s)
            INTEGER(KIND = 1) :: s
+           if (printRoutineNames) call writeOutDebug("setSpeed")
+
            speed = s
            timer = s 
 
@@ -215,6 +227,7 @@ MODULE subs
 
       function getSpeed() result(r)
            integer(1)           :: r 
+           if (printRoutineNames) call writeOutDebug("getSpeed")
 
            r = speed 
 
@@ -223,6 +236,7 @@ MODULE subs
       FUNCTION getScreenSize() result(scr)
           INTEGER(KIND=2), DIMENSION(2) :: scr
           INTEGER(KIND=1)               :: currMon
+           if (printRoutineNames) call writeOutDebug("getScreenSize")
 
           currMon       = WInfoScreen(ScreenMonitor)
           scr(1)        = WInfoMonitor(MonitorWidth ,currMon )
@@ -231,12 +245,15 @@ MODULE subs
       END FUNCTION  
 
       SUBROUTINE autoSizeScreen()
+          if (printRoutineNames) call writeOutDebug("autoSizeScreen")
+
           call setScreenSize(getLastOK() + ID_AUTO)
       END SUBROUTINE 
 
       FUNCTION getLastOK() result(lastOK)
           INTEGER(KIND=1)               :: num, lastOK 
           INTEGER(KIND=2), DIMENSION(2) :: scr
+          if (printRoutineNames) call writeOutDebug("getLastOK")
 
           scr    = getScreenSize()  
 
@@ -251,6 +268,7 @@ MODULE subs
 
       function getScreenSizeId() result(r)
           integer(1)                     :: r  
+          if (printRoutineNames) call writeOutDebug("getScreenSizeId")
 
           r = screenSize - ID_AUTO  
 
@@ -260,6 +278,7 @@ MODULE subs
           integer                       :: id     
           INTEGER(KIND=1)               :: lastOK 
           !character(40)                 :: ttt
+          if (printRoutineNames) call writeOutDebug("setScreenSize")
 
           lastOK = getLastOK()  
             
@@ -280,6 +299,7 @@ MODULE subs
 
       FUNCTION getWindowDim() result(win)
           INTEGER(KIND=2), DIMENSION(4) :: win
+          if (printRoutineNames) call writeOutDebug("getWindowDim")
 
           win(1) = WinfoWindow(WindowWidth)  
           win(2) = WinfoWindow(WindowHeight)  
@@ -294,6 +314,7 @@ MODULE subs
       SUBROUTINE setResolutionMenu()
           INTEGER(KIND=2), DIMENSION(2) :: scr
           INTEGER(KIND=1)               :: num   
+          if (printRoutineNames) call writeOutDebug("setResolutionMenu")
 
           scr    = getScreenSize()
 
@@ -315,6 +336,7 @@ MODULE subs
         type(T_LARGE_INTEGER)              :: t, freq
         integer(BOOL)                      :: rc   
         !character(40)                      :: msgString
+        if (printRoutineNames) call writeOutDebug("getTime")
 
         rc = QueryPerformanceFrequency(freq)
         if (rc == 0) then
@@ -336,6 +358,7 @@ MODULE subs
         use ifwin
         type(T_LARGE_INTEGER), intent(in) :: li
         integer(8)                       :: v
+        if (printRoutineNames) call writeOutDebug("largeToInt64")
         
         v = ishft(int(li%HighPart, 8), 32) + &
             iand(int(li%LowPart, 8), 4294967295_8)
@@ -347,6 +370,7 @@ MODULE subs
           real(8)             :: x
           character(60)       :: msgString          
           integer(8)          :: xx  
+          if (printRoutineNames) call writeOutDebug("randInt")
 
           call random_number(x)
           xx = x * getTime() 
@@ -359,6 +383,7 @@ MODULE subs
         character                :: ch
         integer                  :: ind, c
 
+        if (printRoutineNames) call writeOutDebug("countCharInString")
         c = 0
 
         do ind = 1, len_trim(text), 1
@@ -373,6 +398,7 @@ MODULE subs
         integer                  :: startPoz
         integer                  :: newPoz
         integer                  :: ind        
+        if (printRoutineNames) call writeOutDebug("getNextPoz")
 
         newPoz = -1
 
@@ -389,6 +415,7 @@ MODULE subs
         
         INTEGER(2) :: v2bits
         INTEGER(1) :: v1bit
+        if (printRoutineNames) call writeOutDebug("f2bitsTo1Bit")
 
         if (v2bits >= 128) then
             v1bit = v2bits  - 256
@@ -409,6 +436,7 @@ MODULE subs
         !write(test, "(Z0, ' | ', Z0)") offset, siz
 
         !call displayDebug(test)       
+        if (printRoutineNames) call writeOutDebug("getNullTermString")
 
         do ind = offset, siz, 2
            offset = offset + 2 

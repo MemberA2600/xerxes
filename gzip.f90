@@ -9,13 +9,19 @@ module gzip_mod
     ! back by relying on the two's-complement wraparound of INT(v,1) for
     ! v in 0..255 (true on every mainstream twos-complement Fortran target,
     ! including gfortran and ifort on x86/x64).
+    USE debugWindow
+    USE engineConstants
+
     implicit none
+
     private
 
     public :: gzip_compress
     public :: gzip_uncompress
     public :: gzip_compress_file
     public :: gzip_uncompress_file
+
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
 
     integer, parameter :: MAXBITS = 15
     integer(8), parameter :: M32 = 4294967295_8   ! 2^32 - 1, i.e. 0xFFFFFFFF
@@ -53,7 +59,7 @@ module gzip_mod
     ! order in which dynamic-block code-length-code lengths are transmitted
     integer, parameter :: CLC_ORDER(0:18) = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]
 
-contains
+    contains
 
     ! =====================================================================
     ! CRC32 (RFC 1952 trailer), bit-by-bit reflected algorithm, poly 0xEDB88320
@@ -63,6 +69,8 @@ contains
         integer(8) :: crc
         integer(8) :: c, poly
         integer :: i, j, b
+
+        if (printRoutineNames) call writeOutDebug("crc32")
 
         poly = 3988292384_8   ! 0xEDB88320, reflected CRC-32 polynomial
         c = M32
@@ -86,6 +94,9 @@ contains
     subroutine br_init(br, bytes)
         type(bitreader_t), intent(out) :: br
         integer(1), intent(in) :: bytes(:)
+
+        if (printRoutineNames) call writeOutDebug("br_init")
+
         allocate (br%buf(size(bytes)))
         br%buf = bytes
         br%nbytes = size(bytes, kind=8)
@@ -97,6 +108,9 @@ contains
         type(bitreader_t), intent(inout) :: br
         integer :: bit
         integer :: byteval
+
+        if (printRoutineNames) call writeOutDebug("br_getbit")
+
         byteval = iand(int(br%buf(br%bytepos), 4), 255)
         bit = iand(ishft(byteval, -br%bitpos), 1)
         br%bitpos = br%bitpos + 1
@@ -111,6 +125,9 @@ contains
         integer, intent(in) :: n
         integer :: v
         integer :: i
+
+        if (printRoutineNames) call writeOutDebug("br_getbits")
+
         v = 0
         do i = 0, n - 1
             v = ior(v, ishft(br_getbit(br), i))
@@ -119,6 +136,9 @@ contains
 
     subroutine br_align(br)
         type(bitreader_t), intent(inout) :: br
+
+        if (printRoutineNames) call writeOutDebug("br_align")
+
         if (br%bitpos /= 0) then
             br%bitpos = 0
             br%bytepos = br%bytepos + 1
@@ -132,6 +152,9 @@ contains
     subroutine bw_init(bw, initial_cap)
         type(bitwriter_t), intent(out) :: bw
         integer(8), intent(in) :: initial_cap
+
+        if (printRoutineNames) call writeOutDebug("bw_init")
+
         bw%cap = max(initial_cap, 64_8)
         allocate (bw%buf(bw%cap))
         bw%buf = 0_1
@@ -143,6 +166,9 @@ contains
         type(bitwriter_t), intent(inout) :: bw
         integer(1), allocatable :: tmp(:)
         integer(8) :: newcap
+
+        if (printRoutineNames) call writeOutDebug("bw_ensure")
+
         if (bw%bytepos <= bw%cap) return
         newcap = bw%cap * 2_8
         allocate (tmp(newcap))
@@ -156,6 +182,9 @@ contains
         type(bitwriter_t), intent(inout) :: bw
         integer, intent(in) :: bit
         integer :: cur
+
+        if (printRoutineNames) call writeOutDebug("bw_putbit")
+
         call bw_ensure(bw)
         if (bit /= 0) then
             cur = iand(int(bw%buf(bw%bytepos), 4), 255)
@@ -174,6 +203,9 @@ contains
         type(bitwriter_t), intent(inout) :: bw
         integer, intent(in) :: value, n
         integer :: i
+
+        if (printRoutineNames) call writeOutDebug("bw_putbits")
+
         do i = 0, n - 1
             call bw_putbit(bw, iand(ishft(value, -i), 1))
         end do
@@ -183,6 +215,9 @@ contains
         type(bitwriter_t), intent(inout) :: bw
         integer, intent(in) :: code, n
         integer :: i
+
+        if (printRoutineNames) call writeOutDebug("bw_puthuff")
+
         do i = n - 1, 0, -1
             call bw_putbit(bw, iand(ishft(code, -i), 1))
         end do
@@ -190,6 +225,9 @@ contains
 
     subroutine bw_align(bw)
         type(bitwriter_t), intent(inout) :: bw
+
+        if (printRoutineNames) call writeOutDebug("bw_align")
+
         if (bw%bitpos /= 0) then
             bw%bitpos = 0
             bw%bytepos = bw%bytepos + 1
@@ -200,6 +238,9 @@ contains
     subroutine bw_put_byte_raw(bw, byteval)
         type(bitwriter_t), intent(inout) :: bw
         integer, intent(in) :: byteval  ! 0..255, must be called byte-aligned
+
+        if (printRoutineNames) call writeOutDebug("bw_put_byte_raw")
+
         call bw_ensure(bw)
         bw%buf(bw%bytepos) = int(byteval, 1)
         bw%bytepos = bw%bytepos + 1
@@ -209,6 +250,9 @@ contains
     function bw_length(bw) result(n)
         type(bitwriter_t), intent(in) :: bw
         integer(8) :: n
+
+        if (printRoutineNames) call writeOutDebug("bw_length")
+
         n = bw%bytepos - 1
         if (bw%bitpos /= 0) n = n + 1
     end function bw_length
@@ -220,6 +264,8 @@ contains
         integer, intent(in) :: lengths(0:)
         type(huff_t), intent(out) :: h
         integer :: n, i, len_, offs(0:MAXBITS)
+
+        if (printRoutineNames) call writeOutDebug("huff_build_decode")
 
         n = size(lengths)
         h%count = 0
@@ -248,6 +294,8 @@ contains
         integer, intent(in) :: lengths(0:)
         integer, intent(out) :: codes(0:)
         integer :: n, i, len_, bl_count(0:MAXBITS), next_code(0:MAXBITS), code
+
+        if (printRoutineNames) call writeOutDebug("huff_build_encode")
 
         n = size(lengths)
         bl_count = 0
@@ -279,6 +327,8 @@ contains
         integer :: sym
         integer :: code, first, index_, len_, count_l
 
+        if (printRoutineNames) call writeOutDebug("huff_decode")
+
         code = 0
         first = 0
         index_ = 0
@@ -303,6 +353,9 @@ contains
     subroutine fixed_litlen_lengths(lengths)
         integer, intent(out) :: lengths(0:287)
         integer :: i
+
+        if (printRoutineNames) call writeOutDebug("fixed_litlen_lengths")
+
         do i = 0, 143
             lengths(i) = 8
         end do
@@ -319,6 +372,9 @@ contains
 
     subroutine fixed_dist_lengths(lengths)
         integer, intent(out) :: lengths(0:29)
+
+        if (printRoutineNames) call writeOutDebug("fixed_dist_lengths")
+
         lengths = 5
     end subroutine fixed_dist_lengths
 
@@ -335,6 +391,8 @@ contains
         integer :: fixed_ll_lengths(0:287), fixed_d_lengths(0:29)
         type(huff_t) :: fixed_ll, fixed_d
         logical :: fixed_built
+
+        if (printRoutineNames) call writeOutDebug("inflate_stream")
 
         status = 0
         fixed_built = .false.
@@ -371,6 +429,9 @@ contains
         integer(8), intent(in) :: outlen, needed
         integer(1), allocatable :: tmp(:)
         integer(8) :: newcap
+
+        if (printRoutineNames) call writeOutDebug("ensure_capacity")
+
         if (outlen + needed <= size(out, kind=8)) return
         newcap = max(size(out, kind=8) * 2_8, outlen + needed)
         allocate (tmp(newcap))
@@ -384,6 +445,8 @@ contains
         integer(8), intent(inout) :: outlen
         integer, intent(out) :: status
         integer :: len_, nlen_, lo, hi, i
+
+        if (printRoutineNames) call writeOutDebug("inflate_stored")
 
         call br_align(br)
         lo = br_getbits(br, 8)
@@ -415,6 +478,8 @@ contains
 
         integer :: sym, lenidx, distsym, length, distance, k
         integer(8) :: srcpos
+
+        if (printRoutineNames) call writeOutDebug("inflate_huffblock")
 
         status = 0
         do
@@ -470,6 +535,8 @@ contains
         integer, allocatable :: all_lengths(:)
         type(huff_t) :: clc_table, ll_table, d_table
         integer :: nlit, ndist, total, pos
+
+        if (printRoutineNames) call writeOutDebug("inflate_dynamic_block")
 
         status = 0
         hlit = br_getbits(br, 5) + 257
@@ -557,6 +624,8 @@ contains
         integer :: lenidx, distsym, extra
         integer(4) :: b0, b1, b2
 
+        if (printRoutineNames) call writeOutDebug("deflate_fixed")
+
         n = size(input)
 
         call fixed_litlen_lengths(ll_lengths)
@@ -629,6 +698,9 @@ contains
         integer, intent(inout) :: head(0:), prev(:)
         integer :: p, h
         integer(4) :: b0, b1, b2
+
+        if (printRoutineNames) call writeOutDebug("insert_hash_range")
+
         do p = lo, hi
             if (p + 2 <= n) then
                 b0 = iand(int(input(p), 4), 255)
@@ -646,6 +718,9 @@ contains
         integer, intent(in) :: cand, cur, maxlen
         integer :: len_
         len_ = 0
+
+        if (printRoutineNames) call writeOutDebug("match_length")
+
         do while (len_ < maxlen)
             if (input(cand + len_) /= input(cur + len_)) exit
             len_ = len_ + 1
@@ -655,6 +730,9 @@ contains
     function length_to_index(length) result(idx)
         integer, intent(in) :: length
         integer :: idx
+
+        if (printRoutineNames) call writeOutDebug("length_to_index")
+
         do idx = 28, 0, -1
             if (LBASE(idx) <= length) then
                 if (idx == 28) return
@@ -667,6 +745,9 @@ contains
     function distance_to_index(dist) result(idx)
         integer, intent(in) :: dist
         integer :: idx
+
+        if (printRoutineNames) call writeOutDebug("distance_to_index")
+
         do idx = 29, 0, -1
             if (DBASE(idx) <= dist) then
                 if (idx == 29) return
@@ -686,6 +767,8 @@ contains
 
         type(bitwriter_t) :: bw
         integer(8) :: c, isize, deflen
+
+        if (printRoutineNames) call writeOutDebug("gzip_compress")
 
         call bw_init(bw, max(int(size(input), 8) / 2_8, 64_8) + 18_8)
 
@@ -734,6 +817,8 @@ contains
         integer(8) :: pos, n, outlen, expected_isize, expected_crc, actual_crc
         integer :: flg, xlen, i, st
         integer(1), allocatable :: out(:)
+
+        if (printRoutineNames) call writeOutDebug("gzip_uncompress")
 
         n = size(input, kind=8)
         st = 0
@@ -814,6 +899,8 @@ contains
         integer(1), allocatable :: raw(:), packed(:)
         integer :: st
 
+        if (printRoutineNames) call writeOutDebug("gzip_compress_file")
+
         call read_file_bytes(infile, raw, st)
         if (st /= 0) then
             call fail_status(status, st, "read "//trim(infile))
@@ -835,6 +922,8 @@ contains
         integer, intent(out), optional :: status
         integer(1), allocatable :: packed(:), raw(:)
         integer :: st
+
+        if (printRoutineNames) call writeOutDebug("gzip_uncompress_file")
 
         call read_file_bytes(infile, packed, st)
         if (st /= 0) then
@@ -859,6 +948,9 @@ contains
         integer, intent(out), optional :: status
         integer, intent(in) :: code
         character(len=*), intent(in) :: where
+
+        if (printRoutineNames) call writeOutDebug("fail_status")
+
         if (present(status)) then
             status = code
         else
@@ -872,6 +964,8 @@ contains
         integer, intent(out) :: status
         integer :: unit, ios
         integer(8) :: fsize
+
+        if (printRoutineNames) call writeOutDebug("read_file_bytes")
 
         inquire (file=filename, size=fsize, iostat=ios)
         if (ios /= 0) then
@@ -898,6 +992,8 @@ contains
         integer(1), intent(in) :: bytes(:)
         integer, intent(out) :: status
         integer :: unit, ios
+
+        if (printRoutineNames) call writeOutDebug("write_file_bytes")
 
         open (newunit=unit, file=filename, access='stream', form='unformatted', &
               status='replace', action='write', iostat=ios)

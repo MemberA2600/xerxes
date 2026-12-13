@@ -11,6 +11,8 @@ MODULE threadMaster
                   PAUSE_COMMAND, UNPAUSE_COMMAND, FORCE_EXIT, killThreadAllActive, &
                   getCPUInfo
 
+    logical, parameter          :: printRoutineNames = .FALSE.                                                  
+
     TYPE Thread   
          character(20)          :: name
          integer(HANDLE)        :: threadHandle
@@ -48,6 +50,7 @@ MODULE threadMaster
         !character(50)       :: ttt
         integer(DWORD_PTR)  :: procMask 
         integer(1)          :: ind
+        if (printRoutineNames) call writeOutDebug("getCPUInfo")
 
         call GetSystemInfo(sysInfo)
         
@@ -69,6 +72,7 @@ MODULE threadMaster
     subroutine closeAllThreads() 
         integer(2)          :: ind
         character(40)       :: t
+        if (printRoutineNames) call writeOutDebug("closeAllThreads")
 
         !write(t, '("Number of Threads: ", I0)') listSize
         !call displayDebug(t)
@@ -82,7 +86,9 @@ MODULE threadMaster
 
     subroutine initThreadList
         integer(1)      :: rc
+        if (printRoutineNames) call writeOutDebug("initThreadList")
         
+
         killThreadAllActive  = .FALSE.
         allocate(threadList(initSize), stat = RC)
         if (rc /= 0) call displayDebug("Failed to allocate init threadlist!")
@@ -98,6 +104,7 @@ MODULE threadMaster
 
          integer(HANDLE) :: threadHandle
          integer(DWORD)  :: threadId
+         if (printRoutineNames) call writeOutDebug("addThread")
 
          if (listSize == size(threadList)) call addMore()
 
@@ -131,6 +138,7 @@ MODULE threadMaster
         integer(1)                               :: rc
         TYPE(Thread), dimension(:), allocatable  :: tempList
         integer(2)                               :: ind
+        if (printRoutineNames) call writeOutDebug("addMore")
 
         allocate(tempList(listSize + addSize), stat = RC)
         if (rc /= 0) call displayDebug("Failed to allocate temp list of threads!")
@@ -144,6 +152,7 @@ MODULE threadMaster
     function getThreadNum(name) result(i)
          character(*)           :: name
          integer(2)             :: ind, i
+        if (printRoutineNames) call writeOutDebug("getThreadNum")
 
          i = 0
 
@@ -160,6 +169,7 @@ MODULE threadMaster
          character(*)           :: name
          integer(2)             :: ind
          integer                :: RC
+         if (printRoutineNames) call writeOutDebug("killThread")
 
          ind = getThreadNum(name)
          !call displayDebug("Closing: " // name // "!")
@@ -183,6 +193,7 @@ MODULE threadMaster
          character(*)           :: name
          logical                :: r   
          integer(2)             :: ind
+         if (printRoutineNames) call writeOutDebug("isThreadRunning")
 
          r = .FALSE.
          ind = getThreadNum(name)
@@ -194,6 +205,7 @@ MODULE threadMaster
          character(*)           :: name
          logical                :: r   
          integer(2)             :: ind
+         if (printRoutineNames) call writeOutDebug("isThreadPaused")
 
          r = .FALSE.
          ind = getThreadNum(name)
@@ -205,6 +217,7 @@ MODULE threadMaster
          character(*)           :: name
          integer(1)             :: r   
          integer(2)             :: ind
+         if (printRoutineNames) call writeOutDebug("getThreadCommand")
 
          r = NO_COMMAND
          ind = getThreadNum(name)
@@ -216,6 +229,7 @@ MODULE threadMaster
          character(*)           :: name
          integer(2)             :: ind
          integer(1)             :: c
+         if (printRoutineNames) call writeOutDebug("setThreadCommand")
 
          ind = getThreadNum(name)
          if (ind > 0) threadList(ind)%command = c   
@@ -225,6 +239,7 @@ MODULE threadMaster
          character(*)           :: name
          integer(2)             :: ind
          logical                :: p
+         if (printRoutineNames) call writeOutDebug("pauseThread")
 
          ind = getThreadNum(name)
          if (ind > 0) then

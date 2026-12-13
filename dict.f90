@@ -15,7 +15,9 @@ MODULE dict
     implicit none
 
     private
-    public                  :: getLang, setLang, setNumOfLangs, loadDict, getWordInCurrentLang
+    public                               :: getLang, setLang, setNumOfLangs, loadDict, getWordInCurrentLang
+
+    logical, parameter                   :: printRoutineNames = .FALSE.                                                  
 
     integer(1)                           :: language = LANG_ENG, numOfLanguages
     character(4), parameter              :: splitter = " => "
@@ -35,6 +37,7 @@ MODULE dict
         character(255)            :: r
         
         integer(8)                :: ind
+        if (printRoutineNames) call writeOutDebug("getWordInCurrentLang")
 
         r = ""
         do ind = 1, lineCount, 1
@@ -52,6 +55,7 @@ MODULE dict
     subroutine setNumOfLangs(N)
         integer(1)          :: rc
         integer             :: N
+        if (printRoutineNames) call writeOutDebug("setNumOfLangs")
 
         numOfLanguages      = N
 
@@ -75,6 +79,7 @@ MODULE dict
     
         integer(8)                                  :: lineStart, lineEnd
         integer(8)                                  :: currentLine
+        if (printRoutineNames) call writeOutDebug("loadDict")
          
         call loadBinary("dict\" // trim(fname), &
                         d, s, .TRUE.)
@@ -200,12 +205,14 @@ MODULE dict
 
     subroutine setLang(L)
         integer(1)     :: L
+        if (printRoutineNames) call writeOutDebug("setLang")
 
         language = L
     end subroutine
 
     function getLang() result(L)
         integer(1)     :: L
+        if (printRoutineNames) call writeOutDebug("getLang")
 
         L = language
     end function 

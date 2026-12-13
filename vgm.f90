@@ -16,6 +16,7 @@ MODULE vgm
 
     private
     public :: vgmConverter, setConverterFields
+    logical, parameter :: printRoutineNames = .FALSE.                                                  
 
     type vgmHeader
          character(4) :: filetyp
@@ -55,6 +56,7 @@ MODULE vgm
        TYPE(WIN_MESSAGE)                       :: MESSAGE
        !character(10)                  :: msgString
        integer                                 :: c 
+       if (printRoutineNames) call writeOutDebug("VGMConverter")
 
        isPlaying = .FALSE. 
        canKill   = .FALSE.   
@@ -112,6 +114,7 @@ MODULE vgm
         integer(2)                            :: stat, siz
         character(NAME_MAX_LEN)               :: name
         character(MAX_PATH_LEN)               :: fname
+        if (printRoutineNames) call writeOutDebug("saveXXA")
 
         fname = FileDialog("adlib\", .TRUE., "xxa ")  
         call WDialogGetString(ID_XXAName,  name)
@@ -120,6 +123,8 @@ MODULE vgm
     end subroutine
 
     subroutine playM()
+        if (printRoutineNames) call writeOutDebug("playM")
+
         if (getLptMode() .EQV. .FALSE.) then
             call continueToPlayA()
         else
@@ -129,12 +134,15 @@ MODULE vgm
     end subroutine
 
     subroutine stopPlayback()
+        if (printRoutineNames) call writeOutDebug("stopPlayback")
+
         call stopMusic()
         isPlaying  = .FALSE.
     end subroutine
 
     subroutine setConverterFields()
        character(NAME_MAX_LEN)   :: name
+       if (printRoutineNames) call writeOutDebug("setConverterFields")
 
        call WDialogGetString(ID_XXAName,  name)
 
@@ -179,6 +187,7 @@ MODULE vgm
         character(8)                          :: v2                           
         character(2)                          :: vChar
         integer                               :: temp
+        if (printRoutineNames) call writeOutDebug("buildVGMHeader")
  
         error  = .FALSE.
         offset = 1
@@ -337,6 +346,7 @@ MODULE vgm
         character(MAX_PATH_LEN)               :: nameFinal
         character(255)                        :: adlibName, inBrackets        
         integer(8)                            :: reads, byteNum, loopByte
+        if (printRoutineNames) call writeOutDebug("openVGM")
 
         gd3%title    = "" 
         gd3%game     = ""
@@ -478,6 +488,7 @@ MODULE vgm
         integer(8)                            :: s
         !character(40)                         :: test
         character(:), allocatable             :: waste
+        if (printRoutineNames) call writeOutDebug("fillGD3")
 
         offset = GD3Index + 1
         waste  = ""
@@ -549,6 +560,7 @@ MODULE vgm
         character(40)                                        :: test
         character(2)                                         :: command
         logical, parameter                                   :: debug = .FALSE.         
+        if (printRoutineNames) call writeOutDebug("vgmBytesToAdlibBytes")
 
         if (debug .EQV. .TRUE.) open(unit = 21       , file = 'vmg_adlib_info.txt', &
                                      status='replace', action='write')

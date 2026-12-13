@@ -27,7 +27,8 @@ MODULE GameMap
                 setSelection, saveMap, loadMap, getUnitNameDialogLoop, isItaUnitSettingsDialog, &
                 loadMapByNameAndRunIt, getMapTyp
 
-    logical  :: canKill = .FALSE.
+    logical, parameter                                 :: printRoutineNames = .FALSE.                                                  
+    logical                                            :: canKill = .FALSE., ADDERLOOP = .FALSE., MAPLOOP = .FALSE.
     character(NAME_MAX_LEN), dimension(:), allocatable :: baseFloorList, floorList, musicList, decoList, &
                                                           baseUnitList, playerList 
     character(NAME_MAX_LEN), dimension(4), parameter   :: weatherNamesKeys = (/ & 
@@ -121,7 +122,9 @@ MODULE GameMap
         integer(1)                            :: layerNum
         integer(4)                            :: x, y
         character(*)                          :: name, oName
-        character(NAME_MAX_LEN)               :: objName
+        character(NAME_MAX_LEN)               :: objName, n
+        type(SpritePoz), pointer              :: p
+        if (printRoutineNames) call writeOutDebug("setUnit")
 
         if (oName == "") then
             objName = name
@@ -131,23 +134,29 @@ MODULE GameMap
         
         call getGameObjByName(obj, objName)
 
+        n = name
+
+        if (obj%objType == TYPE_AREA) then
+            n = areaList(1)%name
+        end if
+
         if (obj%unique) call removeByObjName(obj%name)
 
         select case(obj%objType)
         case(TYPE_FLOOR)
             if (layerNum == LAYER_BACKGROUND) then
-                call createSpriteObjBackGround(name, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
+                call createSpriteObjBackGround(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
                                                currentMap%defFilter, obj%name)
             else
-                call createSpriteObjPlayGround(name, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
+                call createSpriteObjPlayGround(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
                                                x, y, currentMap%defFilter, obj%unique, obj%name)
             end if    
         case default
             if (getFly(obj) == 0) then
-                call createSpriteObjPlayGround(name, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
+                call createSpriteObjPlayGround(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
                                                x, y, currentMap%defFilter, obj%unique, obj%name)
             else
-                call createSpriteObjSky(name, obj%getEditorSprite(currentMap%wind, .TRUE., ""), x, y, &
+                call createSpriteObjSky(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), x, y, &
                                               currentMap%defFilter, getFly(placeObj), obj%unique, obj%name)
 
             end if
@@ -159,6 +168,12 @@ MODULE GameMap
         !call displayDebugNumTxt("Y: ", y)
         !call displayDebugNumTxt("Size: ", layerBlocks(LAYER_PLAYGROUND)%NextIndexP)
 
+        !if (obj%objType == TYPE_AREA) then
+        !    call addPointerToLastSpritePoz(p, LAYER_PLAYGROUND)
+        !    call p%changeSprite(returnSpriteName(n))
+        !end if
+
+
     end subroutine
 
 !
@@ -169,6 +184,7 @@ MODULE GameMap
         integer(4)                            :: w, h
         integer(8)                            :: ind
         logical                               :: was        
+        if (printRoutineNames) call writeOutDebug("removeOutsiders")
 
         do b = 1, layerNum, 1
            was = .FALSE. 
@@ -192,6 +208,7 @@ MODULE GameMap
         integer(8)                            :: ind
         integer(1)                            :: b
         logical                               :: was        
+        if (printRoutineNames) call writeOutDebug("removeByName")
         
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
@@ -215,6 +232,7 @@ MODULE GameMap
         integer(8)                            :: ind
         integer(1)                            :: b
         logical                               :: was        
+        if (printRoutineNames) call writeOutDebug("removeByNameAndType")
         
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
@@ -238,6 +256,7 @@ MODULE GameMap
         integer(8)                            :: ind
         integer(1)                            :: b
         logical                               :: was        
+        if (printRoutineNames) call writeOutDebug("removeByType")
         
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
@@ -260,6 +279,7 @@ MODULE GameMap
         integer(8)                            :: ind
         integer(1)                            :: b
         logical                               :: was        
+        if (printRoutineNames) call writeOutDebug("removeByObjName")
         
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
@@ -284,6 +304,7 @@ MODULE GameMap
     subroutine initMapTimer()
         integer(2), dimension(4)        :: window
         real                            :: xMulti, yMulti        
+        if (printRoutineNames) call writeOutDebug("initMapTimer")
 
         window = getWindowDim()
 
@@ -307,6 +328,7 @@ MODULE GameMap
        integer                 :: w, h, m 
        logical                 :: nope 
        integer(8)              :: indP
+       if (printRoutineNames) call writeOutDebug("openBasicSettingsWindow")
 
        success           = 0
        canKill           = .FALSE.
@@ -516,6 +538,7 @@ MODULE GameMap
 
     subroutine setDefaultFilter(w)
         integer(1)          :: w
+        if (printRoutineNames) call writeOutDebug("setDefaultFilter")
 
         !call displayDebugNum(w)
 
@@ -532,6 +555,7 @@ MODULE GameMap
 
     subroutine mapBasicSettings()
         integer(4)                  :: mapType
+        if (printRoutineNames) call writeOutDebug("mapBasicSettings")
 
         if (canKill .EQV. .TRUE.) then 
             CALL WDialogUnLoad()
@@ -562,6 +586,7 @@ MODULE GameMap
 
     subroutine runGameLogic()
         integer(4)                     :: camXDiff, camYDiff, camXAdd, camYAdd
+        if (printRoutineNames) call writeOutDebug("runGameLogic")
        
         if (WinfoDialog(CurrentDialog) == 0) then
             call runTriggers(.FALSE.)
@@ -625,6 +650,7 @@ MODULE GameMap
         logical, intent(in) :: mapStarted
         logical             :: passed
         integer(8)          :: ind, ind2, startIndex, endIndex, triggerCount
+        if (printRoutineNames) call writeOutDebug("runTriggers")
     
         if ((.not. allocated(triggers))  .OR. &
             (.not. allocated(actions ))) return
@@ -673,6 +699,7 @@ MODULE GameMap
         integer(2)                :: paramI1, paramI2, paramI3
         integer(1), dimension(3)  :: typs
         integer(1)                :: checkType, typ1, typ2, rc
+        if (printRoutineNames) call writeOutDebug("checkTrigger")
 
         r = .FALSE.
 
@@ -774,6 +801,7 @@ MODULE GameMap
         integer(1)                :: rc   
         logical                   :: oneMapOnly, skip 
         
+        if (printRoutineNames) call writeOutDebug("actionName")
 
         do ind     = 1, size(actions), 1
            if (actionName /= actions(ind)%name) cycle 
@@ -957,6 +985,7 @@ MODULE GameMap
         integer(2)                :: pixelAdd1, pixelAdd2
         character(2)              :: dir, prevDir
         character(NAME_MAX_LEN)   :: spriteBaseName, currentSpriteBaseName, n
+        if (printRoutineNames) call writeOutDebug("followersFollow")
     
         do ind = 1, size(followers)
             if (followers(ind) == "") cycle
@@ -1032,6 +1061,7 @@ MODULE GameMap
         integer(2)              :: pixelAdd 
         character(2)            :: dir
         character(NAME_MAX_LEN) :: spriteBaseName, currentSpriteBaseName, n 
+        if (printRoutineNames) call writeOutDebug("movePlayerWalking")
 
         lastX  = playerOnMap%x
         lastY  = playerOnMap%y
@@ -1113,6 +1143,7 @@ MODULE GameMap
 
     subroutine shiftPlayerPozArray()
         integer(2)              :: num
+        if (printRoutineNames) call writeOutDebug("shiftPlayerPozArray")
 
         do num = size(playerSteps, 1), 2, -1
            playerSteps(num, 1) = playerSteps(num - 1, 1)
@@ -1129,6 +1160,7 @@ MODULE GameMap
     subroutine getAndcorrectCameraPoz(X, Y, cX, cY)
         integer(4)                  :: X , Y
         integer(4), intent(out)     :: cX, cY
+        if (printRoutineNames) call writeOutDebug("getAndcorrectCameraPoz")
 
         cX = X - (wOfScreenBuffer / 2)
         cY = Y - (hOfScreenBuffer / 2)
@@ -1144,6 +1176,7 @@ MODULE GameMap
         integer(1)              :: b
         integer(8)              :: ind    
 
+        if (printRoutineNames) call writeOutDebug("standIdleChange")
 
         do b = 1, layerNum, 1
            do ind = 1, layerBlocks(b)%nextIndexP, 1 
@@ -1172,16 +1205,19 @@ MODULE GameMap
     subroutine doThingsOnMapEditor()
         real                :: rX, rY
         logical             :: first
+        if (printRoutineNames) call writeOutDebug("doThingsOnMapEditor")
 
-        if (WinfoDialog(CurrentDialog) == 0 .OR. placeActive) then
+        if (WinfoDialog(CurrentDialog) == 0 .OR. (placeActive)) then
             if (getInGameControl(PRESS_LEFT )) call addToOffSet(-1 * stepOnMap ,              0 )
             if (getInGameControl(PRESS_RIGHT)) call addToOffSet(     stepOnMap ,              0 )
             if (getInGameControl(PRESS_UP   )) call addToOffSet( 0             , -1 * stepOnMap )
             if (getInGameControl(PRESS_DOWN )) call addToOffSet( 0             ,      stepOnMap )
 
             call standIdleChange()
+            MAPLOOP = .FALSE.
 
-            if ((placeActive .EQV. .FALSE.) .AND. selectMode > NO_SELECT) then
+            if ((placeActive .EQV. .FALSE.) .AND. selectMode > NO_SELECT .AND. (ADDERLOOP .EQV. .FALSE.)) then
+                 MAPLOOP = .TRUE.
                  if (clicked()) then
                     nullify(selectedUnit)
 
@@ -1251,11 +1287,15 @@ MODULE GameMap
             else
                 nullify(selectedUnit)
             end if
+            MAPLOOP = .FALSE.
+
         end if
 
     end subroutine
 
     subroutine timerCT()
+        if (printRoutineNames) call writeOutDebug("timerCT")
+
         if (timerC%timerEnded()) then
             call timerC%timerRestart()  
             lastNum = lastNum + 1
@@ -1268,6 +1308,7 @@ MODULE GameMap
         integer(1)              :: typ, b
         integer(8)              :: ind
         integer(4)              :: mapX, mapY
+        if (printRoutineNames) call writeOutDebug("setSelectedPointer")
 
         nullifY(selectedUnit)
 
@@ -1293,6 +1334,8 @@ MODULE GameMap
     end subroutine
 
     subroutine closeMapEditor()
+        if (printRoutineNames) call writeOutDebug("closeMapEditor")
+
         call dropAllUnits()
         call eraseBuff()
     end subroutine
@@ -1300,6 +1343,7 @@ MODULE GameMap
     subroutine setUnitChooserRollDown()
        integer(1)                                         :: num, rc
        integer                                            :: typeNum  
+       if (printRoutineNames) call writeOutDebug("setUnitChooserRollDown")
 
        if (allocated(typeNamesTrans)) then
            deallocate(typeNamesTrans, stat = rc)  
@@ -1347,6 +1391,7 @@ MODULE GameMap
     subroutine UnitChooser()
        TYPE(WIN_MESSAGE)       :: MESSAGE
        integer                 :: windVal 
+       if (printRoutineNames) call writeOutDebug("UnitChooser")
 
        canKill           = .FALSE.
 
@@ -1400,7 +1445,7 @@ MODULE GameMap
                      if (windVal == 1) then   
                          !weatherOld      = currentMap%defWeather  
                          call setWeather(WEATHER_DAY_NORM, .FALSE.)
-                         placeFilter     = NO_FILTER
+                         placeFilter = NO_FILTER
                      else
                          placeFilter = currentMap%defFilter
                      end if 
@@ -1439,7 +1484,8 @@ MODULE GameMap
 
     function clicked() result(r)
         logical :: r
-        
+        if (printRoutineNames) call writeOutDebug("clicked")
+
         r = (isAKeyPressed(BUTTON_ENTER)    .OR.&
              getInGameControl(PRESS_ATTACK) .OR.&
              isAKeyPressed(BUTTON_MOUSE_L))
@@ -1447,19 +1493,22 @@ MODULE GameMap
 
     function cancelled() result(r)
         logical :: r       
+        if (printRoutineNames) call writeOutDebug("cancelled")
 
         r = (isAKeyPressed(BUTTON_ESC) .OR. isAKeyPressed(BUTTON_MOUSE_R))
     end function
 
     function deleted() result(r)
         logical :: r       
+        if (printRoutineNames) call writeOutDebug("deleted")
 
         r = (isAKeyPressed(BUTTON_DELETE))
     end function
 
     subroutine doThePlacer()
         integer                 :: lastX, lastY
-
+        if (printRoutineNames) call writeOutDebug("doThePlacer")
+   
         lastX = -1
         lastY = -1
 
@@ -1467,11 +1516,9 @@ MODULE GameMap
             call WinSleep(10)
             call doThingsOnMapEditor()
             if (cancelled()) exit
-
-            call putSpritesOnBuffer(.TRUE.) 
+            call putSpritesOnBuffer(.TRUE.)
             call placerDraw()
             call buffer2Real()
-
             call readinput()
 
             if (clicked() .AND. (lastX /= XonScreen .OR. lastY /= YonScreen) .AND. (allowed)) then
@@ -1483,7 +1530,6 @@ MODULE GameMap
     
                    !call deleteAllOnXY(XonScreen + getOffSetX(), &
                    !                   YonScreen + getOffSetY(), TYPE_FLOOR_DECORATION, LAYER_PLAYGROUND)
-
                    call setUnit(placeObj%name, XonScreen + getOffSetX(), & 
                                  YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name) 
 
@@ -1491,12 +1537,10 @@ MODULE GameMap
 
                     call deleteAllOnXY(XonScreen + getOffSetX(), &
                                        YonScreen + getOffSetY(), TYPE_FLOOR_DECORATION, LAYER_PLAYGROUND)
-
                     call setUnit(placeObj%name, XonScreen + getOffSetX(), & 
                                  YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name) 
 
                 case default 
-
                     call setUnit(getUnitName(), XonScreen + getOffSetX(), & 
                                  YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name) 
 
@@ -1513,6 +1557,7 @@ MODULE GameMap
 
     function getUnitName() result(unitName)
         character(NAME_MAX_LEN) :: unitName
+        if (printRoutineNames) call writeOutDebug("getUnitName")
 
         unitName = placeObj%name
         !call displayDebug(unitName)
@@ -1534,6 +1579,7 @@ MODULE GameMap
         character(NAME_MAX_LEN), intent(inout) :: unitName
         integer(2)                             :: num
         character(NAME_MAX_LEN)                :: tempName
+        if (printRoutineNames) call writeOutDebug("getNextName")
 
         do num = 1, 999, 1
            write(tempName, "(A, I3.3)") trim(unitName), num 
@@ -1551,6 +1597,7 @@ MODULE GameMap
         logical                 :: r
         type(objectData)        :: objectD    
         integer(8)              :: ind
+        if (printRoutineNames) call writeOutDebug("isNameOK")
 
         r = .FALSE.
 
@@ -1583,6 +1630,7 @@ MODULE GameMap
         TYPE(WIN_MESSAGE)                                  :: MESSAGE
         character(NAME_MAX_LEN)                            :: unitName
         integer                                            :: dialogNum, num
+        if (printRoutineNames) call writeOutDebug("getUnitNameDialog")
 
         canKill           = .FALSE.
         unitName = selectedUnit%name
@@ -1670,6 +1718,7 @@ MODULE GameMap
 
     function isItaUnitSettingsDialog() result(r)
         logical :: r
+        if (printRoutineNames) call writeOutDebug("isItaUnitSettingsDialog")
 
         r = (WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_NAME_ONLY          .OR. & 
              WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_AREA               .OR. &                 
@@ -1679,6 +1728,7 @@ MODULE GameMap
 
     subroutine getUnitNameDialogLoop()
         character(NAME_MAX_LEN) :: unitName
+        if (printRoutineNames) call writeOutDebug("getUnitNameDialogLoop")
 
         if (canKill .EQV. .TRUE.) then 
             CALL WDialogUnLoad()
@@ -1704,6 +1754,7 @@ MODULE GameMap
         integer(4)          :: x, y
         integer(8)          :: ind
         integer(1)          :: b, typ
+        if (printRoutineNames) call writeOutDebug("deleteAllOnXY")
 
         do ind = 1, layerBlocks(b)%nextIndexP, 1 
            if (layerBlocks(b)%pozList(ind)%x == x .AND.layerBlocks(b)%pozList(ind)%y == y .AND. &
@@ -1727,6 +1778,7 @@ MODULE GameMap
 
         integer             :: X , Y, iType
         real, intent(out)   :: rX, rY
+        if (printRoutineNames) call writeOutDebug("setRxRy")
 
         rX = -1.0
         rY = -1.0
@@ -1743,16 +1795,18 @@ MODULE GameMap
                 Y  = mousePos%y 
 
                 call IGrUnitsFromPixels(X, Y, rX, rY)   
-                rY = 1.0 - rY
-  
+                rY = 1.0 - rY  
             end if
         end if
+
+
     end subroutine
 
     subroutine setXYOnScreen(rX, rY, divider)
         real                :: rX, rY
         integer             :: X , Y
         integer(2)          :: divider
+        if (printRoutineNames) call writeOutDebug("setXYOnScreen")
 
         X = min(wOfScreenBuffer - 1, int(   rX  * wOfScreenBuffer))
         Y = min(hOfScreenBuffer, int((1.0 - rY) * hOfScreenBuffer))
@@ -1776,11 +1830,12 @@ MODULE GameMap
         real                :: rX, rY
         integer(2)          :: color
         integer(1)          :: filter 
+        if (printRoutineNames) call writeOutDebug("placerDraw")
 
         call setRxRy(rX, rY, .TRUE.)
-        
+
         if (rx >= 0.0 .AND. rx <= 1.0 .AND. rY >= 0.0 .AND. rY <= 1.0) then
-              
+   
            select case(placeTyp) 
            case(TYPE_FLOOR) 
                call setXYOnScreen(rX, rY, DIV_FLOOR) 
@@ -1809,6 +1864,7 @@ MODULE GameMap
 
            call drawSpriteWithRectagle(XOnScreen, YOnScreen , &
                                                    color, 1, placeImg, filter )  
+
         end if
   
     end subroutine
@@ -1819,6 +1875,7 @@ MODULE GameMap
         integer(2), dimension(3), parameter :: cList = (/ FLY_INIT_GROUND,   &
                                                           FLY_INIT_HOVERING, & 
                                                           FLY_INIT_FYLING    /) 
+        if (printRoutineNames) call writeOutDebug("getFly")
         r = cList(obj%flyType) 
 
     end function 
@@ -1828,6 +1885,7 @@ MODULE GameMap
         integer(4)                :: x, y
         integer(2)                :: c
         integer(1)                :: s, f
+        if (printRoutineNames) call writeOutDebug("drawSpriteWithRectagle")
 
         call timerCT()
         if (getFly(placeObj) == 0) then
@@ -1845,23 +1903,27 @@ MODULE GameMap
     end subroutine
 
     subroutine UnitAdderCheck()
-        integer(4)                :: selectedUnit
+        integer(4)                :: selectedUnit, status
         character(NAME_MAX_LEN)   :: selectedUnitName, spriteName
         type(objectData), pointer :: obj         
         type(imageFile) , pointer :: img
         integer(4)                :: selectedTypeTemp 
+        if (printRoutineNames) call writeOutDebug("UnitAdderCheck")
 
         if (canKill .EQV. .TRUE.) then 
             CALL WDialogUnLoad()
             canKill = .FALSE.
         else
-           if (WinfoDialog(CurrentDialog) == IDD_ADD_UNIT .AND. (placeActive .EQV. .FALSE.)) then
+           ADDERLOOP = .FALSE. 
+
+           if (WinfoDialog(CurrentDialog) == IDD_ADD_UNIT .AND. (placeActive .EQV. .FALSE.) .AND. (mouseOverSelect() .EQV. .FALSE.)) then
+               ADDERLOOP = .TRUE. 
 
                call WDialogGetMenu(IDF_UNITTYPES, selectedTypeTemp) 
 
                if (selectedTypeTemp /= selectedType) then
                    selectedType = selectedTypeTemp 
-                   
+
                    select case(selectedType)
                    case(SELECT_FLOOR)   
                       call wDialogPutMenu(IDF_UNITBOX, floorList, size(floorList), 1)  
@@ -1879,7 +1941,7 @@ MODULE GameMap
                end if 
 
                call putSpritesOnBuffer(.TRUE.) 
-    
+
                call WDialogGetMenu(IDF_UNITBOX, selectedUnit) 
 
                select case(selectedType)
@@ -1890,12 +1952,19 @@ MODULE GameMap
                case(SELECT_COMMON_UNIT)   
                     selectedUnitName = baseUnitList(selectedUnit)
                end select 
+
+               if (placeActive) then
+                  ADDERLOOP = .FALSE. 
+                  return 
+               end if
      
-               if (layerBlocks(LAYER_BACKGROUND)%pozList(1)%name == selectedUnitName) then
+               if (layerBlocks(LAYER_BACKGROUND)%pozList(1)%name == selectedUnitName .OR. &
+                  (selectedUnitName == "Area" .AND. (areaListEmpty()))                    &                     
+                   ) then
                    call WDialogFieldState(ID_FloorSelect, DISABLED) 
                else
                    call WDialogFieldState(ID_FloorSelect, ENABLED) 
-     
+
                    call getGameObjByName(obj, selectedUnitName) 
                    spriteName =  obj%getEditorSprite(currentMap%wind, .TRUE., "") 
                    call getImageFileByName(img, spriteName) 
@@ -1903,18 +1972,58 @@ MODULE GameMap
                    placeImg     => img 
                    placeObjName =  selectedUnitName
                    placeObj     => obj
-                  
+
                    call drawSpriteWithRectagle(9, 9, COLOR_GREEN, 1, img, NO_FILTER)
     
                end if  
+               if (placeActive) then
+                  ADDERLOOP = .FALSE. 
+                  return 
+               end if
+  
                call buffer2Real()
+
             end if
+            ADDERLOOP = .FALSE. 
 
         end if
     end subroutine
 
+    logical function mouseOverSelect()
+        use ifwin
+        implicit none
+    
+        integer(HANDLE) :: dialogHandle, buttonHandle
+        type(T_RECT)    :: rect
+        type(T_POINT)   :: mouse
+        logical(4)      :: rc
+
+        if (printRoutineNames) call writeOutDebug("mouseOverSelect")
+   
+        mouseOverSelect = .FALSE.
+    
+        dialogHandle = GetForegroundWindow()
+        if (dialogHandle == 0) return
+    
+        buttonHandle = GetDlgItem(dialogHandle, ID_FloorSelect)
+        if (buttonHandle == 0) return
+    
+        rc = GetWindowRect(buttonHandle, rect)
+        if (.not. rc) return
+    
+        rc = GetCursorPos(mouse)
+        if (.not. rc) return
+    
+        mouseOverSelect = mouse%x >= rect%left  .AND. &
+                          mouse%x <  rect%right .AND. &
+                          mouse%y >= rect%top   .AND. &
+                          mouse%y <  rect%bottom
+    
+    end function
+
     subroutine setSelection(s)
         integer(1)              :: s
+        if (printRoutineNames) call writeOutDebug("setSelection")
 
         selectMode = s
 
@@ -1926,6 +2035,7 @@ MODULE GameMap
         integer(2), dimension(:), allocatable :: fullD
         integer(8)                            :: siz, ind, ind2, numOfUnits, sizT, sizA
         integer                               :: areaCount                                   
+        if (printRoutineNames) call writeOutDebug("saveMap")
 
         fname = FileDialog("map\", .TRUE., "xxm ")  
 
@@ -2118,6 +2228,7 @@ MODULE GameMap
 
     subroutine resetMapSettings()
         integer(1)         :: rc
+        if (printRoutineNames) call writeOutDebug("resetMapSettings")
 
         lockCameraToPlayer = .FALSE.
         cameraFollowUnit   = 0
@@ -2149,6 +2260,7 @@ MODULE GameMap
         type(SpritePoz), pointer :: p
         integer :: rc, num, insertNum, followerCount
         integer :: oldRows, requiredRows, stepRow
+        if (printRoutineNames) call writeOutDebug("addToFollowers")
     
         followerCount = 0
         if (allocated(followers)) followerCount = size(followers)
@@ -2226,6 +2338,7 @@ MODULE GameMap
         character(*)               :: n
         integer(2)                 :: num
         type(SpritePoz), pointer   :: p
+        if (printRoutineNames) call writeOutDebug("removeFromFollowers")
 
         nullify(p)
 
@@ -2245,6 +2358,7 @@ MODULE GameMap
         character(*)                           :: n
         logical                                :: r    
         integer(1)                             :: ind, rc
+        if (printRoutineNames) call writeOutDebug("loadMapByNameAndRunIt")
     
         call initMapVars()
         call resetMapSettings()
@@ -2292,6 +2406,7 @@ MODULE GameMap
 
     subroutine createBackUp()
         integer(1)          :: rc
+        if (printRoutineNames) call writeOutDebug("createBackUp")
 
         backUp%active     = .TRUE.
         backUp%playerName = playerOnMapName
@@ -2313,7 +2428,8 @@ MODULE GameMap
     subroutine playMusic(title)
         character(*)                        :: title
         character(MAX_PATH_LEN)             :: music
-        
+        if (printRoutineNames) call writeOutDebug("playMusic")
+
         if (title == "") then
             music = currentMap%defaultMusic
         else    
@@ -2335,6 +2451,7 @@ MODULE GameMap
         type(imageFile) , pointer :: img
         
         integer(4)                :: centerX, centerY, spawnX, spawnY
+        if (printRoutineNames) call writeOutDebug("spawnPlayerAtSpawner")
         
         call setPointerByName(LAYER_PLAYGROUND, spawnerName, spawner, .TRUE.)
         playerOnMapName          = playerUnit
@@ -2359,6 +2476,7 @@ MODULE GameMap
         logical                   :: fighting
         type(ObjectData), pointer :: obj
         type(imageFile) , pointer :: img
+        if (printRoutineNames) call writeOutDebug("spawnPlayerAtXY")
         
         call getGameObjByName(  obj, playerOnMapName)
         call getImageFileByName(img, obj%getSprite("standS"))
@@ -2372,7 +2490,8 @@ MODULE GameMap
     function loadMap() result(r)
         logical                                :: r
         character(MAX_PATH_LEN)                :: fname
-        
+        if (printRoutineNames) call writeOutDebug("loadMap")
+       
         r = .FALSE.
 
         fname = FileDialog("map\", .FALSE., "xxm ")    
@@ -2395,6 +2514,7 @@ MODULE GameMap
         integer(4)                             :: numOfUnits, x, y, numOfAll, num
         character(MAX_PATH_LEN)                :: uName, oName, areaName, actionName 
         logical                                :: dbg = .FALSE.
+        if (printRoutineNames) call writeOutDebug("loadMapFile")
 
         if (addCwd) then
             call loadBinary(trim(CWD()) // "\map\" // trim(fname) // ".xxm", d, siz, .TRUE.)
@@ -2518,6 +2638,7 @@ MODULE GameMap
 
     function getMapTyp() result(r)
         integer(1)      :: r
+        if (printRoutineNames) call writeOutDebug("getMapTyp")
     
         r = currentMap%typ
 
