@@ -183,7 +183,7 @@ MODULE GameObject
             end if
          end do
 
-         call displayDebug("No Game Object for " // name // "!")
+         call displayDebug("No Game Object for " // trim(name) // "!")
 
     end subroutine
 

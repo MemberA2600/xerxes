@@ -26,7 +26,7 @@ MODULE sprite7up
                                      checkCollision, addPointerByNameXY, layerBlocks, checkAllCollisions, &
                                      DROPALLUNITS, reorderPoz, checkForPossibleOverlaps, addPointerByName, &
                                      SETPOINTERBYNAME, changeXY, getSpritePozNamesByType, renameAllByType, &
-                                     removeAllByTypeAndName
+                                     removeAllByTypeAndName, changeAllSpritesTo
 
     logical, parameter            :: printRoutineNames = .FALSE.                                                  
 
@@ -866,6 +866,28 @@ MODULE sprite7up
 
     end subroutine 
 
+    subroutine changeAllSpritesTo(name, objName, spriteName, b)
+        character(*)                         :: name, spriteName, objName
+        character(NAME_MAX_LEN)              :: theSprite
+        integer(8)                           :: ind
+        integer(1)                           :: rc, b     
+        type(objectData), pointer            :: p
+        if (printRoutineNames) call writeOutDebug("changeAllSpritesTo")
+
+        call getGameObjByName(p, objName)
+        
+        if (associated(p)) then
+            theSprite = p%getSprite(spriteName)
+
+            do ind = 1, layerBlocks(b)%nextIndexP, 1
+               if (layerBlocks(b)%pozList(ind)%name == name) then
+                   call layerBlocks(b)%pozList(ind)%changeSprite(theSprite) 
+               end if 
+            end do
+        end if
+    end subroutine
+
+
     subroutine getSpritePozNamesByType(list, typ)
          integer(1)                                         :: typ, rc
          integer(4)                                         :: i, counter, b, iP
@@ -1053,7 +1075,7 @@ MODULE sprite7up
          logical       :: unique
          if (printRoutineNames) call writeOutDebug("createSpriteObjPlayGround")
 
-         call createSpriteObj(spriteName, imageName, LAYER_PLAYGROUND, x, y, filter, 0, unique,gameObjName   )
+         call createSpriteObj(spriteName, imageName, LAYER_PLAYGROUND, x, y, filter, 0, unique, gameObjName)
 
     end subroutine 
 

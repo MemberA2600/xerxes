@@ -8,12 +8,13 @@ MODULE Areas
    USE winapis
    USE dict
    USE sprite7Up 
+   use screen 
 
    IMPLICIT NONE
 
    PRIVATE
    PUBLIC        :: areaSetterWindow, areaSetterLoop, addNewArea, dropAreas, getAreaNames, getAreaByName, &
-                    areaList, areaListEmpty, returnSpriteName
+                    areaList, areaListEmpty, returnSpriteName, area
                     
    logical, parameter           :: printRoutineNames = .FALSE.                                                  
 
@@ -58,7 +59,8 @@ MODULE Areas
 
         do num = 1, size(areaList), 1
            if (areaList(num)%name == n) then
-               write(r, "(A, I1.1)") "color", areaList(num)%color
+               r = sixColors(areaList(num)%color)
+               return 
            end if 
         end do
 
@@ -252,11 +254,12 @@ MODULE Areas
    end subroutine  
 
    function addNewArea(areaName, action, coolDown, delete, color, update) result(upNum)
-       character(*)  :: areaName, action
-       integer(2)    :: coolDown
-       logical       :: delete
-       integer(1)    :: color, rc          
-       integer       :: update, upNum, num 
+       character(*)     :: areaName, action
+       integer(2)       :: coolDown
+       logical          :: delete
+       integer(1)       :: color, rc          
+       integer          :: update, upNum, num 
+
        if (printRoutineNames) call writeOutDebug("addNewArea")
 
        if (update /= NOTHING_SELECTED) then
@@ -264,6 +267,12 @@ MODULE Areas
 
            if (areaList(upNum)%name /= areaName) then
                call renameAllByType(areaList(upNum)%name, name, TYPE_AREA, LAYER_PLAYGROUND) 
+           end if  
+
+           if (areaList(upNum)%color /= color) then
+               call changeAllSpritesTo(areaName, "Area", sixColors(color), LAYER_PLAYGROUND)
+               call putSpritesOnBuffer(.TRUE.) 
+               call buffer2Real()
            end if  
 
        else

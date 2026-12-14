@@ -48,6 +48,7 @@ MODULE GameMap
                            (/ "floor" /)
 
     character(NAME_MAX_LEN), dimension(:), allocatable :: typeNamesTrans
+    character(NAME_MAX_LEN), dimension(:), allocatable :: unitNameList
 
     integer(1)                                           :: selectedType
     integer(4),              dimension(:,:), allocatable :: playerSteps
@@ -168,10 +169,10 @@ MODULE GameMap
         !call displayDebugNumTxt("Y: ", y)
         !call displayDebugNumTxt("Size: ", layerBlocks(LAYER_PLAYGROUND)%NextIndexP)
 
-        !if (obj%objType == TYPE_AREA) then
-        !    call addPointerToLastSpritePoz(p, LAYER_PLAYGROUND)
-        !    call p%changeSprite(returnSpriteName(n))
-        !end if
+        if (obj%objType == TYPE_AREA) then
+            !call displayDebug(n // " " // returnSpriteName(n))
+            call changeAllSpritesTo(n, objName, returnSpriteName(n), LAYER_PLAYGROUND)
+        end if
 
 
     end subroutine
@@ -1630,7 +1631,17 @@ MODULE GameMap
         TYPE(WIN_MESSAGE)                                  :: MESSAGE
         character(NAME_MAX_LEN)                            :: unitName
         integer                                            :: dialogNum, num
+        integer(1)                                         :: rc
+        integer(4)                                         :: bigNum
+        type(Area)      , pointer                          :: areaP
+        type(objectData), pointer                          :: objectP 
+
         if (printRoutineNames) call writeOutDebug("getUnitNameDialog")
+
+        if (allocated(unitNameList)) then 
+            deallocate(unitNameList, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate possible names for name rolldown!")
+        end if
 
         canKill           = .FALSE.
         unitName = selectedUnit%name
@@ -1663,7 +1674,17 @@ MODULE GameMap
                   end do    
               end if  
         case (IDD_UNIT_SETTINGS_AREA) 
+             call getAreaNames(unitNameList) 
 
+             if (allocated(unitNameList)) then 
+                call wDialogPutMenu(ID_UnitNameRoll, unitNameList, size(unitNameList), 0)  
+
+                do bigNum = 1, size(unitNameList), 1   
+                   if (unitName == unitNameList(bigNum)) then 
+                       call WDialogPutOption(ID_UnitNameRoll, bigNum) 
+                   end if 
+                end do
+             end if
         case default
               CALL WDialogPutString(ID_UnitName  , unitName) 
         end select     
@@ -1675,6 +1696,10 @@ MODULE GameMap
           if (isItaUnitSettingsDialog()) then 
               SELECT CASE (WinfoDialog(ExitButton))  
                   CASE(ExitField) 
+                     if (dialogNum == IDD_UNIT_SETTINGS_AREA) then   
+                         EXIT
+                     end if
+
                      CALL WDialogGetString(ID_UnitName, unitName)
                      if (isNameOK(unitName, selectedUnit%objectD, selectedUnit%name)) EXIT
                   CASE(ID_UnitOK)
@@ -1706,15 +1731,30 @@ MODULE GameMap
                   end if    
               end if  
         case (IDD_UNIT_SETTINGS_AREA) 
+              call WDialogGetMenu(ID_UnitNameRoll, bigNum)
+
+              if (selectedUnit%name /= unitNameList(bigNum)) then  
+                  nullify(areaP)  
+                  nullify(objectP)  
+
+                  call getAreaByName(unitNameList(bigNum), areaP)
+                  call getGameObjByName(objectP, "Area")
+                  if ((associated(areaP)) .AND. (associated(objectP))) then
+                      call selectedUnit%changeSprite(objectP%getSprite(sixColors(areaList(bigNum)%color)))  
+                  end if   
+
+              end if
+
+              selectedUnit%name = unitNameList(bigNum)  
 
         case default
               CALL WDialogGetString(ID_UnitName, unitName)
               selectedUnit%name = unitName 
-        end select     
-
+        end select 
+    
         canKill = .TRUE.
-    end subroutine
 
+    end subroutine
 
     function isItaUnitSettingsDialog() result(r)
         logical :: r
@@ -1728,12 +1768,26 @@ MODULE GameMap
 
     subroutine getUnitNameDialogLoop()
         character(NAME_MAX_LEN) :: unitName
+        integer(1)              :: rc
+
         if (printRoutineNames) call writeOutDebug("getUnitNameDialogLoop")
 
         if (canKill .EQV. .TRUE.) then 
+            if (WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_AREA) then
+                if (allocated(unitNameList)) then 
+                    deallocate(unitNameList, stat = rc)
+                    if (rc /= 0) call displayDebug("Failed to deallocate possible names for name rolldown!")
+                end if
+            end if
+
             CALL WDialogUnLoad()
             canKill = .FALSE.
         else
+            if (WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_AREA) then
+               call WDialogFieldState(ID_UnitOK, ENABLED)  
+               return 
+            end if
+    
             if (isItaUnitSettingsDialog()) then 
                 CALL WDialogGetString(ID_UnitName, unitName)
 
@@ -1916,76 +1970,81 @@ MODULE GameMap
         else
            ADDERLOOP = .FALSE. 
 
-           if (WinfoDialog(CurrentDialog) == IDD_ADD_UNIT .AND. (placeActive .EQV. .FALSE.) .AND. (mouseOverSelect() .EQV. .FALSE.)) then
-               ADDERLOOP = .TRUE. 
-
-               call WDialogGetMenu(IDF_UNITTYPES, selectedTypeTemp) 
-
-               if (selectedTypeTemp /= selectedType) then
-                   selectedType = selectedTypeTemp 
-
+           if (WinfoDialog(CurrentDialog) == IDD_ADD_UNIT .AND. (placeActive .EQV. .FALSE.)) then
+               if (mouseOverSelect()) then 
+                   call putSpritesOnBuffer(.TRUE.) 
+                   call drawSpriteWithRectagle(9, 9, COLOR_GREEN, 1, placeImg, NO_FILTER)
+                   call buffer2Real()
+               else 
+                   ADDERLOOP = .TRUE. 
+    
+                   call WDialogGetMenu(IDF_UNITTYPES, selectedTypeTemp) 
+    
+                   if (selectedTypeTemp /= selectedType) then
+                       selectedType = selectedTypeTemp 
+    
+                       select case(selectedType)
+                       case(SELECT_FLOOR)   
+                          call wDialogPutMenu(IDF_UNITBOX, floorList, size(floorList), 1)  
+                          selectMode = SELECT_FLOOR  
+                 
+                       case(SELECT_DECORATIONS)   
+                          call wDialogPutMenu(IDF_UNITBOX, decoList, size(decoList), 1)  
+                          selectMode = SELECT_DECORATIONS
+    
+                       case(SELECT_COMMON_UNIT)   
+                          call wDialogPutMenu(IDF_UNITBOX, baseUnitList, size(baseUnitList), 1)  
+                          selectMode = SELECT_UNIT
+    
+                       end select 
+                   end if 
+    
+                   call putSpritesOnBuffer(.TRUE.) 
+    
+                   call WDialogGetMenu(IDF_UNITBOX, selectedUnit) 
+    
                    select case(selectedType)
                    case(SELECT_FLOOR)   
-                      call wDialogPutMenu(IDF_UNITBOX, floorList, size(floorList), 1)  
-                      selectMode = SELECT_FLOOR  
-             
+                        selectedUnitName = floorList(selectedUnit)
                    case(SELECT_DECORATIONS)   
-                      call wDialogPutMenu(IDF_UNITBOX, decoList, size(decoList), 1)  
-                      selectMode = SELECT_DECORATIONS
-
+                        selectedUnitName = decoList(selectedUnit)
                    case(SELECT_COMMON_UNIT)   
-                      call wDialogPutMenu(IDF_UNITBOX, baseUnitList, size(baseUnitList), 1)  
-                      selectMode = SELECT_UNIT
-
+                        selectedUnitName = baseUnitList(selectedUnit)
                    end select 
-               end if 
-
-               call putSpritesOnBuffer(.TRUE.) 
-
-               call WDialogGetMenu(IDF_UNITBOX, selectedUnit) 
-
-               select case(selectedType)
-               case(SELECT_FLOOR)   
-                    selectedUnitName = floorList(selectedUnit)
-               case(SELECT_DECORATIONS)   
-                    selectedUnitName = decoList(selectedUnit)
-               case(SELECT_COMMON_UNIT)   
-                    selectedUnitName = baseUnitList(selectedUnit)
-               end select 
-
-               if (placeActive) then
-                  ADDERLOOP = .FALSE. 
-                  return 
-               end if
-     
-               if (layerBlocks(LAYER_BACKGROUND)%pozList(1)%name == selectedUnitName .OR. &
-                  (selectedUnitName == "Area" .AND. (areaListEmpty()))                    &                     
-                   ) then
-                   call WDialogFieldState(ID_FloorSelect, DISABLED) 
-               else
-                   call WDialogFieldState(ID_FloorSelect, ENABLED) 
-
-                   call getGameObjByName(obj, selectedUnitName) 
-                   spriteName =  obj%getEditorSprite(currentMap%wind, .TRUE., "") 
-                   call getImageFileByName(img, spriteName) 
-
-                   placeImg     => img 
-                   placeObjName =  selectedUnitName
-                   placeObj     => obj
-
-                   call drawSpriteWithRectagle(9, 9, COLOR_GREEN, 1, img, NO_FILTER)
     
-               end if  
-               if (placeActive) then
-                  ADDERLOOP = .FALSE. 
-                  return 
-               end if
-  
-               call buffer2Real()
-
+                   if (placeActive) then
+                      ADDERLOOP = .FALSE. 
+                      return 
+                   end if
+         
+                   if (layerBlocks(LAYER_BACKGROUND)%pozList(1)%name == selectedUnitName .OR. &
+                      (selectedUnitName == "Area" .AND. (areaListEmpty()))                    &                     
+                       ) then
+                       call WDialogFieldState(ID_FloorSelect, DISABLED) 
+                   else
+                       call WDialogFieldState(ID_FloorSelect, ENABLED) 
+    
+                       call getGameObjByName(obj, selectedUnitName) 
+                       spriteName =  obj%getEditorSprite(currentMap%wind, .TRUE., "") 
+                       call getImageFileByName(img, spriteName) 
+    
+                       placeImg     => img 
+                       placeObjName =  selectedUnitName
+                       placeObj     => obj
+    
+                       call drawSpriteWithRectagle(9, 9, COLOR_GREEN, 1, img, NO_FILTER)
+        
+                   end if  
+                   if (placeActive) then
+                      ADDERLOOP = .FALSE. 
+                      return 
+                   end if
+      
+                   call buffer2Real()
+    
+                end if
+                ADDERLOOP = .FALSE. 
             end if
-            ADDERLOOP = .FALSE. 
-
         end if
     end subroutine
 
