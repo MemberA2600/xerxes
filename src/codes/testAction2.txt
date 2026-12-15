@@ -1,0 +1,14 @@
+#                 #
+#  Testing Action #
+#                 #
+  name(spawnUnits),
+  spawnPlayer(XerxesHealerMap,PlayerSpawner001),
+  addFollower(ChiakiNormMapF)! 
+ 
+  name(test1),
+  setValue(t1,This is a one-time area!,T),
+  displayDebug(test, t1)!
+
+  name(test2),
+  setValue(t2,This is a 5 sec area!,T),
+  displayDebug(test, t2)!

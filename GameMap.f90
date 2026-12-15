@@ -27,6 +27,8 @@ MODULE GameMap
                 setSelection, saveMap, loadMap, getUnitNameDialogLoop, isItaUnitSettingsDialog, &
                 loadMapByNameAndRunIt, getMapTyp
 
+    integer(1), parameter :: NORMAL_ADD = 0, LOAD_ADD = 1, FLUSH_ADD = 2    
+
     logical, parameter                                 :: printRoutineNames = .FALSE.                                                  
     logical                                            :: canKill = .FALSE., ADDERLOOP = .FALSE., MAPLOOP = .FALSE.
     character(NAME_MAX_LEN), dimension(:), allocatable :: baseFloorList, floorList, musicList, decoList, &
@@ -109,6 +111,14 @@ MODULE GameMap
          character(NAME_MAX_LEN), dimension(:), allocatable :: followers
     end type
 
+    type setUnitBuffer
+         character(NAME_MAX_LEN)    :: name, oName
+         integer(4)                 :: x, y
+         integer(1)                 :: layerNum
+    end type
+
+    type(setUnitBuffer), dimension(:), allocatable :: SUBuff
+
     real                                        :: waitMulti 
 
     type(backUpData) :: backup
@@ -117,14 +127,88 @@ MODULE GameMap
 !
 !   Unit Stuff
 !
-    subroutine setUnit(name, x, y, layerNum, oName)
+
+    subroutine addToSUBUff(name, x, y, layerNum, oName)
+         character(*)               :: name, oName
+         integer(4)                 :: x, y
+         integer(1)                 :: layerNum, rc
+         integer(8)                 :: num, num2
+
+         type(setUnitBuffer), dimension(:), allocatable :: temp
+
+         if (printRoutineNames) call writeOutDebug("addToSUBUff")
+
+         if (allocated(SUBuff) .EQV. .FALSE.) then
+             allocate(SUBuff(SIZE_INIT), stat = rc) 
+             if (rc /= 0) call displayDebug("Failed to init SUBuff!")
+
+             do num = 1, SIZE_INIT, 1
+                SUBuff(num)%name = ""
+             end do   
+         end if   
+
+         num2 = 0
+
+         do num = 1, size(SUBuff), 1
+            if (SUBuff(num)%name == "") then
+                num2 = num 
+                exit
+            end if
+         end do   
+
+         if (num2 == 0) then
+             num2 = size(SUBuff)
+
+             allocate(temp(num2 + SIZE_ADD), stat = rc) 
+             if (rc /= 0) call displayDebug("Failed to init temp SUBuff!")
+
+             temp(1:num2) = SUBuff
+             call move_alloc(temp, SUBuff)
+
+             do num = num2 + 1, size(SUBuff), 1
+                SUBuff(num)%name = ""
+             end do   
+
+             num2 = num2 + 1
+         end if   
+
+         SUBuff(num2)%name     = name
+         SUBuff(num2)%oName    = oName
+         SUBuff(num2)%x        = x
+         SUBuff(num2)%y        = y
+         SUBuff(num2)%layerNum = layerNum
+
+    end subroutine
+
+    subroutine flushBuffer()
+         integer(8)                 :: num
+         integer(1)                 :: rc
+
+         if (printRoutineNames) call writeOutDebug("flushBuffer")
+
+         if (allocated(SUBuff) .EQV. .FALSE.) return
+
+         do num = 1, size(SUBuff), 1
+            if (SUBuff(num)%name /= "") then
+                call setUnit(SUBuff(num)%name, SUBuff(num)%x, SUBuff(num)%y, & 
+                             SUBuff(num)%layerNum, SUBuff(num)%oName, FLUSH_ADD)
+            end if
+         end do
+
+         deallocate(SUBuff, stat = rc) 
+         if (rc /= 0) call displayDebug("Failed to delete SUBuff!")
+
+    end subroutine
+
+    subroutine setUnit(name, x, y, layerNum, oName, loadType)
         type(objectData), pointer             :: obj
-        integer(1)                            :: rc
+        integer(1)                            :: rc, loadType
         integer(1)                            :: layerNum
         integer(4)                            :: x, y
         character(*)                          :: name, oName
         character(NAME_MAX_LEN)               :: objName, n
         type(SpritePoz), pointer              :: p
+
         if (printRoutineNames) call writeOutDebug("setUnit")
 
         if (oName == "") then
@@ -136,9 +220,14 @@ MODULE GameMap
         call getGameObjByName(obj, objName)
 
         n = name
-
         if (obj%objType == TYPE_AREA) then
-            n = areaList(1)%name
+            select case(loadType)
+            case(LOAD_ADD)
+                call addToSUBUff(name, x, y, layerNum, oName)
+                return
+            case(NORMAL_ADD)
+                n = areaList(1)%name
+            end select
         end if
 
         if (obj%unique) call removeByObjName(obj%name)
@@ -497,7 +586,7 @@ MODULE GameMap
 
            if ((defaultFloorOld /= baseFloorList(selectedFloor)) .OR. (load)) then 
                if (load .EQV. .FALSE.) call layerBlocks(LAYER_BACKGROUND)%pozList(1)%killMe(.FALSE.) 
-               call setUnit(baseFloorList(selectedFloor), 1, 1, LAYER_BACKGROUND, "")
+               call setUnit(baseFloorList(selectedFloor), 1, 1, LAYER_BACKGROUND, "", NORMAL_ADD)
            end if 
 
            if (selectedWeather /= weatherOld .OR. (currentMap%wind .NEQV. windOld)) then
@@ -643,8 +732,43 @@ MODULE GameMap
                     end if
                 end if
 
+                call checkPlayerInAreas(LAYER_PLAYGROUND)
+
             end select
         end if
+    end subroutine
+
+    subroutine checkPlayerInAreas(b)
+        integer(1)                  :: b
+        integer(8)                  :: num, num2      
+        character(NAME_MAX_LEN)     :: action
+
+        if (printRoutineNames) call writeOutDebug("checkPlayerInAreas")
+
+        do num = 1, size(areaList), 1
+           if (areaList(num)%name /= "") then 
+               areaList(num)%playerInside = .FALSE. 
+
+               do num2 = 1, layerBlocks(b)%nextIndexP, 1
+                  if (layerBlocks(b)%pozList(num2)%name    == areaList(num)%name .AND. &
+                      layerBlocks(b)%pozList(num2)%typFlag == TYPE_AREA) then
+
+                      if ((areaList(num)%delete) .OR. (areaList(num)%timer%timerEnded())) then 
+                          areaList(num)%playerInside = layerBlocks(b)%pozList(num2)%checkCollision(playerOnMap, .TRUE.)
+                          if (areaList(num)%playerInside) then 
+                              if (areaList(num)%action /= "") then
+                                  action = areaList(num)%action  
+                                  call runAreaThings(layerBlocks(b)%pozList(num2)%name)
+                                  call runAction(action)
+                              end if  
+                              exit
+                          end if
+                      end if  
+                  end if  
+               end do 
+           end if 
+        end do
+
     end subroutine
 
     subroutine runTriggers(mapStarted)
@@ -1532,18 +1656,18 @@ MODULE GameMap
                    !call deleteAllOnXY(XonScreen + getOffSetX(), &
                    !                   YonScreen + getOffSetY(), TYPE_FLOOR_DECORATION, LAYER_PLAYGROUND)
                    call setUnit(placeObj%name, XonScreen + getOffSetX(), & 
-                                 YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name) 
+                                 YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name, NORMAL_ADD) 
 
                 case(TYPE_FLOOR_DECORATION) 
 
                     call deleteAllOnXY(XonScreen + getOffSetX(), &
                                        YonScreen + getOffSetY(), TYPE_FLOOR_DECORATION, LAYER_PLAYGROUND)
                     call setUnit(placeObj%name, XonScreen + getOffSetX(), & 
-                                 YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name) 
+                                 YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name, NORMAL_ADD) 
 
                 case default 
                     call setUnit(getUnitName(), XonScreen + getOffSetX(), & 
-                                 YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name) 
+                                 YonScreen + getOffSetY(), LAYER_PLAYGROUND, placeObj%name, NORMAL_ADD) 
 
                 end select
 
@@ -2375,7 +2499,7 @@ MODULE GameMap
         stepRow = insertNum * FOLLOWER_STEP
         if (playerSteps(stepRow, 1) > -1) then
             call setUnit(n, playerSteps(stepRow, 1), &
-                            playerSteps(stepRow, 2), LAYER_PLAYGROUND, "")
+                            playerSteps(stepRow, 2), LAYER_PLAYGROUND, "", NORMAL_ADD)
             return
         end if
     
@@ -2384,13 +2508,13 @@ MODULE GameMap
             stepRow = num * FOLLOWER_STEP
             if (playerSteps(stepRow, 1) > -1) then
                 call setUnit(n, playerSteps(stepRow, 1), &
-                                playerSteps(stepRow, 2), LAYER_PLAYGROUND, "")
+                                playerSteps(stepRow, 2), LAYER_PLAYGROUND, "", NORMAL_ADD)
                 return
             end if
         end do
     
         call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)
-        call setUnit(n, playerOnMap%x, playerOnMap%y, LAYER_PLAYGROUND, "")
+        call setUnit(n, playerOnMap%x, playerOnMap%y, LAYER_PLAYGROUND, "", NORMAL_ADD)
     end subroutine
 
     subroutine removeFromFollowers(n)
@@ -2523,7 +2647,7 @@ MODULE GameMap
         spawnX = centerX   - img%img%width  / 2
         spawnY = centerY   - img%img%height 
 
-        call setUnit(playerOnMapName, spawnX, spawnY, LAYER_PLAYGROUND, obj%name)
+        call setUnit(playerOnMapName, spawnX, spawnY, LAYER_PLAYGROUND, obj%name, NORMAL_ADD)
         call addPointerToLastSpritePoz(playerOnMap, LAYER_PLAYGROUND)
         call removeByType(TYPE_PLAYER_SPAWNER)
 
@@ -2540,7 +2664,7 @@ MODULE GameMap
         call getGameObjByName(  obj, playerOnMapName)
         call getImageFileByName(img, obj%getSprite("standS"))
 
-        call setUnit(playerOnMapName, X, Y, LAYER_PLAYGROUND, obj%name)
+        call setUnit(playerOnMapName, X, Y, LAYER_PLAYGROUND, obj%name, NORMAL_ADD)
         call addPointerToLastSpritePoz(playerOnMap, LAYER_PLAYGROUND)
         call removeByType(TYPE_PLAYER_SPAWNER)
 
@@ -2617,7 +2741,7 @@ MODULE GameMap
         call getName(d, offset, nameLen, defaultFloor)
         if (dbg) call displayDebug(defaultFloor   )
 
-        call setUnit(defaultFloor, 1, 1, LAYER_BACKGROUND, "")
+        call setUnit(defaultFloor, 1, 1, LAYER_BACKGROUND, "", LOAD_ADD)
 
         currentMap%defWeather = d(offset)
         call setDefaultFilter(currentMap%defWeather)
@@ -2649,7 +2773,7 @@ MODULE GameMap
                 call displayDebugNum(y)
             end if
 
-            call setUnit(uName(1:nameLen), x, y, LAYER_PLAYGROUND, oName(1:nameLen2))
+            call setUnit(uName(1:nameLen), x, y, LAYER_PLAYGROUND, oName(1:nameLen2), LOAD_ADD)
 
             numOfUnits = numOfUnits - 1
             if (dbg) call displayDebugNum(numOfUnits)
@@ -2688,6 +2812,7 @@ MODULE GameMap
 
         end do        
 
+        call flushBuffer()
         call compile(.FALSE., currentMap%typ)
 
         if (dbg) call displayDebug("Done.")

@@ -1942,6 +1942,8 @@ MODULE TriggerAction
             select case (txt(i:i))
             case (achar(10), achar(13))
                 cycle
+            case (achar(9))
+                txt(i:i) = " "
             end select
     
             kept = kept + 1

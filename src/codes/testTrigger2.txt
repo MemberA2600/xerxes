@@ -1,0 +1,8 @@
+#                   #
+#  Testing Trigger  #
+#                   #
+
+ startMap?
+ call(spawnUnits)!
+
+	

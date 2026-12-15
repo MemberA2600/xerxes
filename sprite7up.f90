@@ -241,7 +241,7 @@ MODULE sprite7up
            that      => layerBlocks(this%bufferNum)%pozList(ind)               
            if (associated(that, this)) cycle          
 
-           colliding =  this%checkCollision(layerBlocks(this%bufferNum)%pozList(ind))     
+           colliding =  this%checkCollision(layerBlocks(this%bufferNum)%pozList(ind), .FALSE.)     
 
            if (colliding) then
               !call displayDebug(this%name // ' | ' // that%name) 
@@ -253,17 +253,20 @@ MODULE sprite7up
 
     end function
 
-    function checkCollision(this, that) result(r)
+    function checkCollision(this, that, returnIfNotSolid) result(r)
         class(spritePoz) :: this
         type(spritePoz)  :: that
-        logical          :: r, debug = .FALSE.
+        logical          :: r, debug = .FALSE., returnIfNotSolid
         integer          :: x1 , x2 , y1 , y2    
         type(imageData), pointer :: iD1, iD2
         if (printRoutineNames) call writeOutDebug("checkCollision")
 
         r = .FALSE.
     
-        if (.NOT. (this%objectD%solid .AND. that%objectD%solid)) return
+        if (returnIfNotSolid .EQV. .FALSE.) then
+            if (.NOT. (this%objectD%solid .AND. that%objectD%solid)) return
+        end if
+
         if (this%name == that%name) return
 
         if (this%dontCountMe .OR. that%dontCountMe) return    

@@ -14,7 +14,7 @@ MODULE Areas
 
    PRIVATE
    PUBLIC        :: areaSetterWindow, areaSetterLoop, addNewArea, dropAreas, getAreaNames, getAreaByName, &
-                    areaList, areaListEmpty, returnSpriteName, area
+                    areaList, areaListEmpty, returnSpriteName, area, runAreaThings
                     
    logical, parameter           :: printRoutineNames = .FALSE.                                                  
 
@@ -48,6 +48,25 @@ MODULE Areas
         end if
 
    end function
+
+   subroutine runAreaThings(n)
+        character(*)                :: n
+        integer                     :: num
+
+        if (printRoutineNames) call writeOutDebug("runAreaThings")
+
+        do num = 1, size(areaList), 1
+           if (areaList(num)%name == n) then
+               if (areaList(num)%delete) then
+                   call removeAllByTypeAndName(areaList(num)%name, TYPE_AREA, LAYER_PLAYGROUND)
+                   exit
+               else 
+                   if (areaList(num)%coolDown > 0) call areaList(num)%timer%timerStart(areaList(num)%coolDown) 
+               end if      
+           end if 
+        end do
+
+   end subroutine  
 
    function returnSpriteName(n) result(r)
         character(*)                :: n
