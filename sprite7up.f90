@@ -253,17 +253,17 @@ MODULE sprite7up
 
     end function
 
-    function checkCollision(this, that, returnIfNotSolid) result(r)
+    function checkCollision(this, that, notSolidAllowed) result(r)
         class(spritePoz) :: this
         type(spritePoz)  :: that
-        logical          :: r, debug = .FALSE., returnIfNotSolid
+        logical          :: r, debug = .FALSE., notSolidAllowed
         integer          :: x1 , x2 , y1 , y2    
         type(imageData), pointer :: iD1, iD2
         if (printRoutineNames) call writeOutDebug("checkCollision")
 
         r = .FALSE.
     
-        if (returnIfNotSolid .EQV. .FALSE.) then
+        if (notSolidAllowed.EQV. .FALSE.) then
             if (.NOT. (this%objectD%solid .AND. that%objectD%solid)) return
         end if
 
@@ -1157,7 +1157,7 @@ MODULE sprite7up
          integer(2)                     :: w, h
          if (printRoutineNames) call writeOutDebug("setHitBox")
 
-         if (solid) then
+         if (solid .OR. poz%typFlag == TYPE_AREA) then
              select case(poz%typFlag)
              case(TYPE_FLOOR)
                  hitBoxTyp = FULL

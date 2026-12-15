@@ -16,7 +16,8 @@ MODULE GameObject
     private
     public   :: objManagerWindow, objectWindowThings, initSpriteNameListPointers, &
                 loadObjFile, initObjList, dropObjList, getGameObjByName, ObjectData, &
-                getEditorSprite, getSprite, getUnitNames, getDirFromName, getGameObjNamesByType       
+                getEditorSprite, getSprite, getUnitNames, getDirFromName, getGameObjNamesByType, &
+                disableSolidity       
 
     logical, parameter    :: printRoutineNames = .FALSE.                                                  
     logical               :: canKill, bullshit
@@ -61,6 +62,19 @@ MODULE GameObject
 !
 !   Obj Stuff
 !
+    subroutine disableSolidity(n)
+        character(*)                   :: n
+        integer(8)                     :: num
+
+        do num = 1, size(gameObjectList), 1
+           if (gameObjectList(num)%name == n) then
+               gameObjectList(num)%solid = .FALSE. 
+               return 
+           end if 
+        end do
+
+    end subroutine
+
     function getEditorSprite(this, wind, init, current) result(r)
         class(objectData)              :: this
         logical                        :: wind, init 

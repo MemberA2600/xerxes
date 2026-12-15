@@ -686,12 +686,6 @@ MODULE GameMap
 
             select case(currentMap%typ) 
             case(MAP_WALKING) 
-
-                !if (movementIdle%timerEnded()) then
-                !    call movePlayerWalking()
-                !    call movementIdle%timerRestart()
-                !end if
-
                 do while (movementIdle%timerEnded())
                     call movePlayerWalking()
                     movementIdle%started = (movementIdle%started + &
@@ -824,11 +818,22 @@ MODULE GameMap
         integer(2)                :: paramI1, paramI2, paramI3
         integer(1), dimension(3)  :: typs
         integer(1)                :: checkType, typ1, typ2, rc
+        type(area), pointer       :: area
+
         if (printRoutineNames) call writeOutDebug("checkTrigger")
 
         r = .FALSE.
 
         select case(t%typ)
+        case(TRIGGER_TYPE_ENTER)
+             paramC1 = t%paramList(1)%getAsChar()
+
+             call getAreaByName(paramC1 , area)   
+             if (associated(area)) then
+                 if (area%playerInside) r = .TRUE.
+             end if
+
+             deallocate(paramC1, stat = rc) 
         case(TRIGGER_TYPE_IFVALUE)
              paramC1 = t%paramList(1)%getAsChar()
              paramC2 = t%paramList(2)%getAsChar()
@@ -934,6 +939,9 @@ MODULE GameMap
 
            do ind2 = 1, size(actions(ind)%actionList), 1  
               select case(actions(ind)%actionList(ind2)%typ)
+              case(ACTION_TYPE_DISABLEAREA)
+                   call runAreaThings(actions(ind)%actionList(ind2)%paramList(1)%getAsChar())
+
               case(ACTION_TYPE_SPAWNPLAYER)
                    call spawnPlayerAtSpawner(actions(ind)%actionList(ind2)%paramList(2)%getAsChar(), &
                                              actions(ind)%actionList(ind2)%paramList(1)%getAsChar()  )

@@ -8,7 +8,7 @@
 //
 // Winteracter resource script
 //
-// Modified : 11/dec./2026 14:46:39
+// Modified : 15/dec./2026 11:50:20
 //
 ///////////////////////////////////////////////////
 //
@@ -17,11 +17,11 @@
 //*WN* NMENU       1
 //*WN* NITEM       41
 //*WN* NDIALOG     15
-//*WN* NFIELD      204
+//*WN* NFIELD      205
 //*WN* NTOOLBAR    0
 //*WN* NTOOLTIP    0
 //*WN* NIMAGE      1
-//*WN* NIDENTIFIER 266
+//*WN* NIDENTIFIER 267
 //*WN* NINCLUDE    0
 //*WN* NOPTROW     0
 ///////////////////////////////////////////////////
@@ -290,6 +290,7 @@
 #define ID_AreaDelete                    1196
 #define IDF_AREA_COLOR_L                 1197
 #define IDF_AREA_COLOR                   1198
+#define ID_AreaClearA                    1199
 
 ///////////////////////////////////////////////////
 //
@@ -734,6 +735,7 @@ BEGIN
   CONTROL "1",IDF_AREA_COLOR,"INTEGERSPIN",WS_CHILD | WS_VISIBLE | WS_BORDER | WS_GROUP | WS_TABSTOP | ES_LEFT | ES_RIGHT | ES_MULTILINE,74,51,36,14
   CONTROL "Delete",IDF_AREA_RADIO1,"BUTTON",WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_AUTORADIOBUTTON | BS_TEXT,12,96,70,14
   CONTROL "Cooldown:",IDF_AREA_RADIO2,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON | BS_TEXT,12,113,70,14
+  CONTROL "Clear",ID_AreaClearA,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,132,96,43,13
 END
 
 IDD_AREA_SETTER RCDATA
@@ -845,5 +847,5 @@ icon1 ICON DISCARDABLE "program.ico"
 //*WI* FORTSAVE    1
 //*WI* FILENAME    resid.f90
 //*WI* FMODNAME    RESID
-//*WI* LASTTYPE    2
-//*WI* LASTRES     15
+//*WI* LASTTYPE    100
+//*WI* LASTRES     0

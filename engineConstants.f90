@@ -199,13 +199,15 @@ MODULE engineConstants
 
     integer(1), parameter :: TRIGGER_TYPE_STARTMAP    = 1, &
                              TRIGGER_TYPE_IFVALUE     = 2, &
+                             TRIGGER_TYPE_ENTER       = 3, &
                               ACTION_TYPE_CALL        = 1, &
                               ACTION_TYPE_NAME        = 2, & 
                               ACTION_TYPE_SPAWNPLAYER = 3, & 
                               ACTION_TYPE_ADDFOLLOWER = 4, &
                               ACTION_TYPE_SETVALUE    = 5, &
                               ACTION_TYPE_MATH        = 6, &
-                              ACTION_TYPE_DEBUG       = 7
+                              ACTION_TYPE_DEBUG       = 7, &
+                              ACTION_TYPE_DISABLEAREA = 8     
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &
                                delimiterOrChar = "|", paramsOpenChar = "(", paramsCloseChar = ")", escapeChar = "\" 

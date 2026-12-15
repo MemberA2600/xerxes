@@ -61,7 +61,8 @@ MODULE Areas
                    call removeAllByTypeAndName(areaList(num)%name, TYPE_AREA, LAYER_PLAYGROUND)
                    exit
                else 
-                   if (areaList(num)%coolDown > 0) call areaList(num)%timer%timerStart(areaList(num)%coolDown) 
+                   areaList(num)%playerInside = .FALSE. 
+                   if (areaList(num)%coolDown > 0) call areaList(num)%timer%timerStart(areaList(num)%coolDown * 1000000_8) 
                end if      
            end if 
         end do
@@ -190,6 +191,7 @@ MODULE Areas
        CALL WDialogPutString(IDF_AREA_SELECTED_L, getWordInCurrentLang("selectedArea")) 
        CALL WDialogPutString(ID_AREAADD, getWordInCurrentLang("add")) 
        CALL WDialogPutString(ID_AREACLEAR, getWordInCurrentLang("clear")) 
+       CALL WDialogPutString(ID_AREACLEARA, getWordInCurrentLang("clear")) 
        CALL WDialogPutString(IDF_AREA_NAME_L, getWordInCurrentLang("areaName")) 
        CALL WDialogPutString(IDF_AREA_CALL_L, getWordInCurrentLang("callAction")) 
        CALL WDialogPutString(IDF_Area_Radio1, getWordInCurrentLang("delete")) 
@@ -233,6 +235,12 @@ MODULE Areas
                   CASE(ID_AreaClear)
                      stopThis = .TRUE.   
                      call setDefaults()
+                     CALL setFields() 
+                     stopThis = .FALSE.   
+
+                  CASE(ID_AreaClearA)
+                     stopThis = .TRUE.   
+                     call WDialogPutOption(IDF_AREA_CALL, 0)
                      CALL setFields() 
                      stopThis = .FALSE.   
 
@@ -319,6 +327,7 @@ MODULE Areas
        areaList(upNum)%name         = areaName
        areaList(upNum)%action       = action
        areaList(upNum)%delete       = delete
+       areaList(num)%playerInside   = .FALSE.
 
        if (delete) then  
            areaList(upNum)%coolDown     = 0
@@ -327,7 +336,6 @@ MODULE Areas
        end if 
 
        areaList(upNum)%color        = color
-       areaList(upNum)%playerInside = .FALSE. 
        call areaList(upNum)%timer%timerInit()  
 
    end function 
@@ -359,8 +367,8 @@ MODULE Areas
            areaList(num)%action       = ""
            areaList(num)%delete       = .FALSE. 
            areaList(num)%coolDown     = 0
+           areaList(num)%playerInside = .FALSE.
            areaList(num)%color        = 1
-           areaList(num)%playerInside = .FALSE. 
            call areaList(num)%timer%timerInit()  
         end do
 
@@ -368,6 +376,7 @@ MODULE Areas
 
    subroutine setFields()
        integer                  :: ok, num 
+
        if (printRoutineNames) call writeOutDebug("setFields")
 
        call getFields() 
@@ -405,8 +414,11 @@ MODULE Areas
 
        end if   
 
-       CALL WDialogFieldState(ID_AREAADD, ok) 
-
+       if (selectedCall == NOTHING_SELECTED) then 
+           CALL WDialogFieldState(ID_AreaClearA, DISABLED) 
+       else  
+           CALL WDialogFieldState(ID_AreaClearA, ENABLED) 
+       end if 
    end subroutine 
 
    subroutine getFields() 

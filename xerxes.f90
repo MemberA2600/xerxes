@@ -255,7 +255,8 @@
               CASE (ID_STARTGAME)
                     editMode        = .FALSE.
                     mapEditorActive = .FALSE.
-                    
+                    call disableSolidity("Area")                    
+
                     call loadMapByNameAndRunIt(firstMap)
 
               CASE (ID_ENGLISH:ID_DEUTSCH)

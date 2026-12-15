@@ -1150,6 +1150,7 @@ MODULE TriggerAction
         integer(1), dimension(3)      :: typs
         if (printRoutineNames) call writeOutDebug("statement2Trigger")
 
+        tempTrigger%typ = 0
         tempTrigger%OR = OR
 
         do ind = 1, size(commandList), 1
@@ -1159,6 +1160,8 @@ MODULE TriggerAction
                      tempTrigger%typ = TRIGGER_TYPE_STARTMAP
                case("ifValue")
                      tempTrigger%typ = TRIGGER_TYPE_IFVALUE
+               case("enter")
+                     tempTrigger%typ = TRIGGER_TYPE_ENTER
                end select     
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1212,6 +1215,8 @@ MODULE TriggerAction
         integer(1), dimension(3)      :: typs
         if (printRoutineNames) call writeOutDebug("statement2Action")
 
+        tempAction%typ = 0
+
         do ind = 1, size(commandList), 1
            if (commandList(ind)%name == statementStruct%command) then
                select case(statementStruct%command)
@@ -1229,6 +1234,8 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_MATH
                case("displayDebug")
                      tempAction%typ = ACTION_TYPE_DEBUG
+               case("disableArea")
+                     tempAction%typ = ACTION_TYPE_DISABLEAREA
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1729,6 +1736,8 @@ MODULE TriggerAction
                   call collectNames(list, TYPE_PLAYER_MAP    , .TRUE. )
              case(TYPE_PLAYER_SPAWNER)
                   call collectNames(list, TYPE_PLAYER_SPAWNER, .FALSE.)
+             case(TYPE_AREA)
+                  call collectNames(list, TYPE_AREA          , .FALSE.)
              case(TYPE_FOLLOWER_MAP)
                   call collectNames(list, TYPE_FOLLOWER_MAP  , .TRUE. )
              case(TYPE_COMPARE)
@@ -1801,6 +1810,8 @@ MODULE TriggerAction
                  call getAllActionNames(list) 
             case(TYPE_VARIABLE)
                  call getAllVariableNames(list, .FALSE.) 
+            case(TYPE_AREA)
+                 call getAreaNames(list) 
             case default
                  call getSpritePozNamesByType(list, typ)
             end select
@@ -2157,6 +2168,9 @@ MODULE TriggerAction
                               case("arithmetic")  
                                     commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
                                     commandList(insertNum)%paramDetails(ind2) = TYPE_ARITHMETIC
+                              case("area")  
+                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
+                                    commandList(insertNum)%paramDetails(ind2) = TYPE_AREA
                               case default
                                     call displayDebug("Invalid paramtype " // paramStr(ind2) // "!")
                               end select  
