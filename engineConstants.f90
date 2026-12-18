@@ -21,13 +21,12 @@ MODULE engineConstants
     integer(2), parameter         :: NOTHING_SELECTED = -999
     integer(1), parameter         :: TRIGGER_MODE = 0, ACTION_MODE = 1, ALL_MODE = -1
 
-    integer(1), parameter         :: layerNum          = 6, &      
+    integer(1), parameter         :: layerNum          = 5, &      
                                      LAYER_BACKGROUND  = 1, & 
                                      LAYER_PLAYGROUND  = 2, &
                                      LAYER_WEATHER     = 3, &   
                                      LAYER_FOREGROUND  = 4, &  
-                                     LAYER_INTERFACE   = 5, &
-                                     LAYER_TRANSITION  = 6
+                                     LAYER_TRANSITION  = 5
 
     integer(2), parameter         :: numOfColors = 256 
     INTEGER(KIND=1), PARAMETER    :: maxNumberOfScreenSizes = 9

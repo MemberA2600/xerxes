@@ -1032,8 +1032,7 @@ MODULE sprite7up
         end select
 
         do bufferN = 1, layerNum, 1
-           if (bufferN /= LAYER_FOREGROUND .AND. bufferN /= LAYER_INTERFACE &
-         .AND. bufferN /= LAYER_TRANSITION) then
+           if (bufferN /= LAYER_FOREGROUND .AND. bufferN /= LAYER_TRANSITION) then
                do ind = 1, size(layerBlocks(bufferN)%spriteList), 1 
                   if ((layerBlocks(bufferN)%spriteList(ind)%active .EQV. .TRUE.) .AND. &
           (associated(layerBlocks(bufferN)%spriteList(ind)%imageF) .EQV. .TRUE.)) then
@@ -1101,8 +1100,7 @@ MODULE sprite7up
          logical               :: unique
          if (printRoutineNames) call writeOutDebug("createSpriteObj")
   
-         if (bufferNum /= LAYER_FOREGROUND .AND. bufferNum /= LAYER_INTERFACE &
-       .AND. bufferNum /= LAYER_TRANSITION) then
+         if (bufferNum /= LAYER_FOREGROUND .AND. bufferNum /= LAYER_TRANSITION) then
              if (filter == NO_FILTER) then
                  f = defaultFilter 
              else
@@ -1401,10 +1399,7 @@ MODULE sprite7up
         layerDimensions(LAYER_WEATHER   ,2) =   BLOCKMAP_FIX
 
         layerDimensions(LAYER_FOREGROUND,1) =   BLOCKMAP_INF 
-        layerDimensions(LAYER_FOREGROUND,2) =   BLOCKMAP_FIX
-
-        layerDimensions(LAYER_INTERFACE ,1) =   BLOCKMAP_INF         
-        layerDimensions(LAYER_INTERFACE ,2) =   BLOCKMAP_FIX     
+        layerDimensions(LAYER_FOREGROUND,2) =   BLOCKMAP_FIX 
 
         layerDimensions(LAYER_TRANSITION,1) =   BLOCKMAP_INF         
         layerDimensions(LAYER_TRANSITION,2) =   BLOCKMAP_FIX  
