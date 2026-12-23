@@ -62,7 +62,7 @@ MODULE Areas
                    exit
                else 
                    areaList(num)%playerInside = .FALSE. 
-                   if (areaList(num)%coolDown > 0) call areaList(num)%timer%timerStart(areaList(num)%coolDown * 1000000_8) 
+                   if (areaList(num)%coolDown > 0) call areaList(num)%timer%timerStart(areaList(num)%coolDown * ONE_SECOND) 
                end if      
            end if 
         end do

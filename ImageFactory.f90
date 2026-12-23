@@ -62,9 +62,10 @@ MODULE ImageFactory
 
          contains
 
-         procedure                                 :: dropImage         => dropImage      
-         procedure                                 :: addToScreenBuffer => addToScreenBuffer 
-         procedure                                 :: loadImage         => loadImage         
+         procedure                                 :: dropImage             => dropImage      
+         procedure                                 :: addToScreenBuffer     => addToScreenBuffer 
+         procedure                                 :: addPartToScreenBuffer => addPartToScreenBuffer 
+         procedure                                 :: loadImage             => loadImage         
     end type
 
     type(imageFile)                                :: imageLoader
@@ -383,15 +384,36 @@ MODULE ImageFactory
 
     subroutine addToScreenBuffer(this, frameNum, bufferNum, x, y, filter)
         class(imageFile), intent(inout) :: this
-        integer(2)                      :: frameNum, bufferNum, x, y, filterIn, filter
-        integer(2)                      :: xPix, yPix, color, xOnBuff, yOnBuff, div
-        integer(2), dimension(3)        :: rgb        
+        integer(2)                      :: frameNum, bufferNum, x, y, filter
         if (printRoutineNames) call writeOutDebug("addToScreenBuffer")
 
         if (allocated(this%img) .EQV. .FALSE.) call this%loadImage()
 
-        do yPix = 1, this%img%height, 1
-           do xPix = 1, this%img%width, 1
+        call this%addPartToScreenBuffer(frameNum, bufferNum, x, y, filter, 1, this%img%width, 1, this%img%height)
+    end subroutine
+
+    subroutine addPartToScreenBuffer(this, frameNum, bufferNum, x, y, filter, startX, endX, startY, endY)
+        class(imageFile), intent(inout) :: this
+        integer(2)                      :: frameNum, bufferNum, x, y, filterIn, filter, startX, endX, startY, endY
+        integer(2)                      :: xPix, yPix, color, xOnBuff, yOnBuff, div
+        integer(2), dimension(3)        :: rgb        
+        if (printRoutineNames) call writeOutDebug("addPartToScreenBuffer")
+
+        if (allocated(this%img) .EQV. .FALSE.) call this%loadImage()
+
+        if (startX < 1) startX = 1
+        if (startY < 1) startY = 1
+        if (endX   < 1) endX   = 1
+        if (endY   < 1) endY   = 1
+
+        if (startX > this%img%width)  startX = this%img%width
+        if (endX   > this%img%width)  endX   = this%img%width
+
+        if (startY > this%img%height) startY = this%img%height
+        if (endY   > this%img%height) endY   = this%img%height
+
+        do yPix = startY , endY, 1
+           do xPix = startX , endX, 1
 
               color = this%img%frames(frameNum, xPix, yPix)  
 

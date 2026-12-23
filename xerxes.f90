@@ -36,6 +36,7 @@
       USE gameMap  
       USE triggerAction  
       USE areas
+      USE panels
 
       IMPLICIT NONE
 !
@@ -255,6 +256,7 @@
               CASE (ID_STARTGAME)
                     editMode        = .FALSE.
                     mapEditorActive = .FALSE.
+                    call initPanelImageFiles()
                     call disableSolidity("Area")                    
 
                     call loadMapByNameAndRunIt(firstMap)

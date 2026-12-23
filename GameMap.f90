@@ -18,6 +18,8 @@ MODULE GameMap
     USE adlib
     USE TriggerAction
     USE areas
+    USE panels
+    USE realClock
 
     implicit none
 
@@ -88,11 +90,11 @@ MODULE GameMap
                                                   defFilter  = NO_FILTER      
          character(NAME_MAX_LEN)               :: name, musicPlaying, defaultMusic = ""
          integer(4)                            :: width, height
-         logical                               :: wind = .FALSE., paused = .TRUE.
+         logical                               :: wind = .FALSE.
             
     end type
 
-    logical                                    :: lockCameraToPlayer = .FALSE.
+    logical                                    :: lockCameraToPlayer = .FALSE., paused = .FALSE.
     integer(1)                                 :: cameraFollowUnit   = 0
     integer(4)                                 :: cameraDestX = 0, cameraDestY = 0 
 
@@ -121,7 +123,10 @@ MODULE GameMap
 
     real                                        :: waitMulti 
 
-    type(backUpData) :: backup
+    type(backUpData)                       :: backup
+    type(Clock)                            :: elapsedTimeClock, attackClock
+    
+    type(clock), dimension(:), allocatable :: customClocks
 
     contains
 !
@@ -422,7 +427,6 @@ MODULE GameMap
 
        success           = 0
        canKill           = .FALSE.
-       currentMap%paused = .TRUE.
        placeActive       = .FALSE.
 
        do
@@ -675,7 +679,7 @@ MODULE GameMap
     end subroutine
 
     subroutine runGameLogic()
-        integer(4)                     :: camXDiff, camYDiff, camXAdd, camYAdd
+        integer(4)                     :: camXDiff, camYDiff, camXAdd, camYAdd, num
         if (printRoutineNames) call writeOutDebug("runGameLogic")
        
         if (WinfoDialog(CurrentDialog) == 0) then
@@ -686,12 +690,25 @@ MODULE GameMap
 
             select case(currentMap%typ) 
             case(MAP_WALKING) 
-                do while (movementIdle%timerEnded())
-                    call movePlayerWalking()
-                    movementIdle%started = (movementIdle%started + &
-                                            movementIdle%diffCheck ) 
-                    if (size(followers) > 0) call followersFollow()
-                end do
+                if (paused .EQV. .FALSE.) then
+                    do while (movementIdle%timerEnded())
+                        call movePlayerWalking()
+                        movementIdle%started = (movementIdle%started + &
+                                                movementIdle%diffCheck ) 
+                        if (size(followers) > 0) call followersFollow()
+                    end do
+
+                    call elapsedTimeClock%runClock()
+                    call attackClock%runClock()
+
+                    if (allocated(customClocks)) then
+                        do num = 1, size(customClocks), 1
+                           call customClocks(num)%runClock() 
+                        end do
+                    end if
+                else
+
+                end if
 
                 if (lockCameraToPlayer .EQV. .TRUE.) then
                     call getAndcorrectCameraPoz(playerOnMap%x, playerOnMap%y, cameraDestX, cameraDestY)                 
@@ -819,12 +836,27 @@ MODULE GameMap
         integer(1), dimension(3)  :: typs
         integer(1)                :: checkType, typ1, typ2, rc
         type(area), pointer       :: area
+    
+        integer(8)                :: seconds1, seconds2        
 
         if (printRoutineNames) call writeOutDebug("checkTrigger")
 
         r = .FALSE.
 
         select case(t%typ)
+        case(TRIGGER_TYPE_ELAPSEDTIME)
+             paramI1 = t%paramList(1)%getAsInt()
+             paramI2 = t%paramList(2)%getAsInt()
+             paramI3 = t%paramList(3)%getAsInt()
+
+             seconds1 = elapsedTimeClock%getClockTimeAsSec()
+             seconds2 = paramI1 * 3600 + paramI2 * 60 + paramI3
+
+             !call writeOutData("Elapsed", seconds1)   
+             !call writeOutData("Trigger", seconds2)   
+
+             if (seconds1 >= seconds2) r = .TRUE.   
+
         case(TRIGGER_TYPE_ENTER)
              paramC1 = t%paramList(1)%getAsChar()
 
@@ -2551,6 +2583,7 @@ MODULE GameMap
         integer(1)                             :: ind, rc
         if (printRoutineNames) call writeOutDebug("loadMapByNameAndRunIt")
     
+        paused = .TRUE.
         call initMapVars()
         call resetMapSettings()
         r = loadMapFile(n, .TRUE.)
@@ -2592,6 +2625,7 @@ MODULE GameMap
 
         call runTriggers(.TRUE.)
         if (playerOnMapName == "" .AND. currentMap%typ /= MAP_WATCHING) call displayDebug("No Player Unit set!")
+        paused = .FALSE.
 
     end subroutine 
 
@@ -2707,6 +2741,9 @@ MODULE GameMap
         logical                                :: dbg = .FALSE.
         if (printRoutineNames) call writeOutDebug("loadMapFile")
 
+        paused = .TRUE.
+        call resetTimers()
+
         if (addCwd) then
             call loadBinary(trim(CWD()) // "\map\" // trim(fname) // ".xxm", d, siz, .TRUE.)
         else
@@ -2821,6 +2858,10 @@ MODULE GameMap
         end do        
 
         call flushBuffer()
+
+        call elapsedTimeClock%startClock("Elapsed Time", 0, 0, 0, .FALSE., 0, 0, 0)
+!       call attackClock%startClock("Attack", 0, 0, 0, .TRUE., 0, 0, 0)
+
         call compile(.FALSE., currentMap%typ)
 
         if (dbg) call displayDebug("Done.")
@@ -2835,5 +2876,58 @@ MODULE GameMap
         r = currentMap%typ
 
     end function
+
+    subroutine resetTimers()
+        integer(1)              :: rc
+
+        call elapsedTimeClock%setClockTimeAsSec(0)
+        call elapsedTimeClock%pauseClock(.TRUE.)
+
+        call attackClock%setClockTimeAsSec(0)
+        call attackClock%pauseClock(.TRUE.)
+
+        if (allocated(customClocks)) then
+            deallocate(customClocks, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate Custom Clocks!")
+        end if
+
+    end subroutine
+
+    subroutine addCustomClock(n, hours, mins, seconds, decr, maxH, maxM, maxS)
+        character(*)                           :: n
+        integer(2)                             :: hours, mins, seconds, maxH, maxM, maxS
+        logical                                :: decr
+        integer(1)                             :: rc
+        type(Clock), dimension(:), allocatable :: temp        
+        integer                                :: nextOne, num
+
+        if (allocated(customClocks)) then
+            nextOne = 0
+
+            do num = 1, size(customClocks), 1    
+               if (customClocks(num)%deleted .EQV. .TRUE.) then
+                   nextOne = num                      
+                   exit
+               end if  
+            end do
+            
+            if (nextOne == 0) then
+                nextOne = size(customClocks) + 1
+
+                allocate(temp(nextOne), stat = rc)
+                if (rc /= 0) call displayDebug("Failed to allocate temp Custom Clocks!")
+            
+                temp(1:nextOne) = customClocks
+                call move_alloc(temp, customClocks)
+            end if
+        else        
+            allocate(customClocks(1), stat = rc)
+            if (rc /= 0) call displayDebug("Failed to allocate init Custom Clocks!")
+            nextOne = 1
+        end if
+
+        call customClocks(nextOne)%startClock(n, hours, mins, seconds, decr, maxH, maxM, maxS)        
+
+    end subroutine
 
 END MODULE GameMap

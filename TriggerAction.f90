@@ -1162,6 +1162,8 @@ MODULE TriggerAction
                      tempTrigger%typ = TRIGGER_TYPE_IFVALUE
                case("enter")
                      tempTrigger%typ = TRIGGER_TYPE_ENTER
+               case("elapsedTime")
+                     tempTrigger%typ = TRIGGER_TYPE_ELAPSEDTIME
                end select     
 
                if (allocated(commandList(ind)%paramTypes)) then

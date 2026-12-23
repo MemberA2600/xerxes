@@ -15,8 +15,8 @@ MODULE engineConstants
                 2048, 1536  &  ! QXGA
                 /), shape(standards), order=(/2,1/))
 
-    integer                       :: PERFECT_WAIT = 5000
-    integer(1)                    :: speedUpConst = 30   
+    integer   , parameter         :: PERFECT_WAIT = 5000, ONE_SECOND = 1000000
+    integer(1), parameter         :: speedUpConst = 30   
 
     integer(2), parameter         :: NOTHING_SELECTED = -999
     integer(1), parameter         :: TRIGGER_MODE = 0, ACTION_MODE = 1, ALL_MODE = -1
@@ -199,6 +199,7 @@ MODULE engineConstants
     integer(1), parameter :: TRIGGER_TYPE_STARTMAP    = 1, &
                              TRIGGER_TYPE_IFVALUE     = 2, &
                              TRIGGER_TYPE_ENTER       = 3, &
+                             TRIGGER_TYPE_ELAPSEDTIME = 4, &
                               ACTION_TYPE_CALL        = 1, &
                               ACTION_TYPE_NAME        = 2, & 
                               ACTION_TYPE_SPAWNPLAYER = 3, & 

@@ -13,6 +13,7 @@ MODULE sprite7up
     use screen
     use gameobject
     use inputreader
+    use panels
 
     implicit None
 
@@ -1445,6 +1446,8 @@ MODULE sprite7up
               call layerBlocks(n)%spriteList(sind)%drawImage(ind)  
            end do 
         end do
+
+        if (mapEditorActive .EQV. .FALSE.) call drawPanels()
 
     end subroutine
 

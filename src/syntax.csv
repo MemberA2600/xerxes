@@ -10,3 +10,4 @@ math;7;1;value;arithmetic;value;null;null
 displayDebug;7;1;char;value;null;null;null
 enter;1;0;area;null;null;null;null
 disableArea;1;1;area;null;null;null;null
+elapsedTime;7;0;int;int;int;null;null

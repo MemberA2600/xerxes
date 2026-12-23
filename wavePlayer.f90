@@ -698,7 +698,7 @@ MODULE wavePlayer
         !write(test, "(I0, ' | ', I0)") size(this%buffer), this%hdr%dwBufferLength
         !call displayDebug(test)  
 
-        micro = this%hdr%dwBufferLength * 1000000_8 / RATE
+        micro = this%hdr%dwBufferLength * ONE_SECOND / RATE
         call this%timer%timerStart(micro)
 
         !call displayDebug("Prep#2")
