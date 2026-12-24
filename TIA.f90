@@ -18,7 +18,7 @@ MODULE TIA
 
     private
     public :: TiaMaker, initTiaList, loadTIAFile, playTIAbyName, TIAchangeSavePlay, &
-              playRandomTIA, changeTIAVolChanger, dropTIAList
+              playRandomTIA, changeTIAVolChanger, dropTIAList, collectTiaNames
 
     logical, parameter :: printRoutineNames = .FALSE.                                                  
 
@@ -845,6 +845,28 @@ MODULE TIA
 
         deallocate(d, stat = stat)
         if (stat /= 0) call displayDebug("Failed to deallocate temp for play TIA on Editor!")
+    end subroutine
+
+    subroutine collectTiaNames(list)
+        character(NAME_MAX_LEN), dimension(:), allocatable, intent(inout) :: list
+        integer(1)                                                        :: rc
+        integer(8)                                                        :: num
+        if (printRoutineNames) call writeOutDebug("collectTiaNames")
+
+        if (allocated(list)) then
+           deallocate(list, stat = rc) 
+           if (rc /= 0) call displayDebug("Failed to deallocate TIA Name List!")
+        end if
+
+        if (allocated(tiaList) .EQV. .FALSE.) return
+        
+        allocate(list(size(tiaList)), stat = rc) 
+        if (rc /= 0) call displayDebug("Failed to allocate TIA Name List!")
+
+        do num = 1, size(tiaList), 1
+           list(num) = tiaList(num)%name
+        end do
+
     end subroutine
 
 END MODULE TIA

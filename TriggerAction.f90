@@ -12,6 +12,8 @@ MODULE TriggerAction
     USE gameobject
     USE sprite7up
     USE areas
+    USE adlib
+    USE tia
 
     implicit none
     
@@ -1292,6 +1294,8 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_DEACTIVATE
                case("wait")
                      tempAction%typ = ACTION_TYPE_WAIT
+               case("text")
+                     tempAction%typ = ACTION_TYPE_TEXT
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1554,7 +1558,7 @@ MODULE TriggerAction
         character(*), parameter   :: escapable = commentChar // closeTriggerChar // &
             closeActionChar // delimiterNormChar // delimiterOrChar // &
             paramsOpenChar // paramsCloseChar
-        integer(1)                :: ind, outPos, textLen
+        integer(4)                :: ind, outPos, textLen
         if (printRoutineNames) call writeOutDebug("removeEscapes")
     
         textLen = len(txt)
@@ -1814,6 +1818,8 @@ MODULE TriggerAction
                   call collectNames(list, TYPE_AREA          , .FALSE.)
              case(TYPE_FOLLOWER_MAP)
                   call collectNames(list, TYPE_FOLLOWER_MAP  , .TRUE. )
+             case(TYPE_TIA)
+                  call collectNames(list, TYPE_TIA           , .FALSE. )
              case(TYPE_COMPARE)
                   if (trim(adjustl(paramStr)) == equal           .OR. &
                       trim(adjustl(paramStr)) == notEqual        .OR. &
@@ -1886,6 +1892,8 @@ MODULE TriggerAction
                  call getAllVariableNames(list, .FALSE.) 
             case(TYPE_AREA)
                  call getAreaNames(list) 
+            case(TYPE_TIA)
+                 call collectTiaNames(list) 
             case default
                  call getSpritePozNamesByType(list, typ)
             end select
@@ -2137,6 +2145,8 @@ MODULE TriggerAction
         character(NAME_MAX_LEN), &
                    dimension(NUMBER_OF_STATEMENTPARAMS) :: paramStr
         logical                                         :: header
+        character(:), allocatable                       :: tempParam
+
         if (printRoutineNames) call writeOutDebug("loadSyntax")
 
         call loadBinary("syntax.xxs", bytes, L, .TRUE.)
@@ -2177,7 +2187,7 @@ MODULE TriggerAction
                        header = .FALSE.
                    else     
                        read(c(startInd : CR), DECIMAL="COMMA", fmt=*, iostat = rc ) & 
-                            name, flags, whereToUse, paramStr(1), paramStr(2), paramStr(3), paramStr(4), paramStr(5)      
+                            name, flags, whereToUse, paramStr      
                         
                        insertNum = insertNum + 1
                        if (rc /= 0) call displayDebug("Failed to read Syntax! " // c(startInd : CR))     
@@ -2195,14 +2205,18 @@ MODULE TriggerAction
 
                        iii = 0
 
-                       do ind2 = 1, size(paramStr), 1 
-                          if (paramStr(ind2) /= "null") then   
-                              iii = iii + 1  
-                          else
-                              exit  
-                          end if  
-                       end do 
+                       do ind2 = 1, size(paramStr), 1
+                            tempParam = paramStr(ind2)
+                            call removeNewlines(tempParam)
+                            paramStr(ind2) = trim(adjustl(tempParam))
                         
+                            if (paramStr(ind2) /= "null") then
+                                iii = iii + 1
+                            else
+                                exit
+                            end if
+                       end do
+                                                
                        if (iii > 0) then
                            allocate(commandList(insertNum)%paramTypes(iii), stat = rc)  
                            if (rc /= 0) call displayDebug("Failed to allocate Paramtypes!")
@@ -2245,8 +2259,11 @@ MODULE TriggerAction
                               case("area")  
                                     commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
                                     commandList(insertNum)%paramDetails(ind2) = TYPE_AREA
+                              case("tia")  
+                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
+                                    commandList(insertNum)%paramDetails(ind2) = TYPE_TIA
                               case default
-                                    call displayDebug("Invalid paramtype " // paramStr(ind2) // "!")
+                                    call displayDebug("Invalid paramtype " // trim(paramStr(ind2)) // "!")
                               end select  
                            end do  
                          

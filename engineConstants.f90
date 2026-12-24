@@ -139,7 +139,8 @@ MODULE engineConstants
                                         TYPE_VALUE            = -126  ,&
                                         TYPE_COMPARE          = -125  ,&
                                         TYPE_ARITHMETIC       = -124  ,& 
-                                        TYPE_VARIABLE         = -123  
+                                        TYPE_TIA              = -123  ,& 
+                                        TYPE_VARIABLE         = -122  
 
     integer(1), parameter           ::  COLLECT_NORMAL        = 0   ,&
                                         COLLECT_BASEFLOOR     = 1   ,&
@@ -191,7 +192,7 @@ MODULE engineConstants
 
     integer(1), parameter :: ALIGN_CENTER  = 1, ALIGN_BOTTOM = 2
     integer(1), parameter :: FOLLOWER_STEP = 12
-    integer(1), parameter :: NUMBER_OF_STATEMENTPARAMS = 5
+    integer(1), parameter :: NUMBER_OF_STATEMENTPARAMS = 7
 
     integer(1), parameter :: FALSE = 0, TRUE = 1
     integer(1), parameter :: VAR_NULL = 0, VAR_INT = 1, VAR_CHAR = 2
@@ -211,7 +212,8 @@ MODULE engineConstants
                               ACTION_TYPE_TEXTPANEL   = 9  ,&
                               ACTION_TYPE_DEACTIVATE  = 10 ,&
                               ACTION_TYPE_WAIT        = 11 ,&
-                              ACTION_TYPE_DEBUG       = 127     
+                              ACTION_TYPE_TEXT        = 12 ,&
+                              ACTION_TYPE_DEBUG       = -128     
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &
                                delimiterOrChar = "|", paramsOpenChar = "(", paramsCloseChar = ")", escapeChar = "\" 

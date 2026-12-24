@@ -702,7 +702,9 @@ MODULE GameMap
                         call movePlayerWalking()
                         movementIdle%started = (movementIdle%started + &
                                                 movementIdle%diffCheck ) 
-                        if (size(followers) > 0) call followersFollow()
+                        if (allocated(followers)) then
+                            if (size(followers) > 0) call followersFollow()
+                        end if
                     end do
 
                     call attackClock%runClock()
@@ -797,6 +799,8 @@ MODULE GameMap
         if ((.not. allocated(triggers))  .OR. &
             (.not. allocated(actions ))) return
 
+        if (checkBigTextBuffer()) return
+
         if (waiting .EQV. .FALSE.) then
             waitingTriggerGRPNum = 0
             waitingActionListNum = 0
@@ -852,6 +856,8 @@ MODULE GameMap
             else
                 startIndex3 = waitingActionListNum
             end if
+
+            waitingActionListNum = 0
 
             do ind2 = startIndex3, size(triggers(ind)%actions)
                call runAction(triggers(ind)%actions(ind2))
@@ -1003,8 +1009,8 @@ MODULE GameMap
     subroutine runAction(actionName) 
         character(*)              :: actionName
         integer(8)                :: ind, ind2, startInd, t
-        character(:), allocatable :: paramC1, paramC2, paramC3
-        integer(4)                :: paramI1, paramI2, paramI3, exponentStep 
+        character(:), allocatable :: paramC1, paramC2, paramC3, paramC4, paramC5
+        integer(4)                :: paramI1, paramI2, paramI3, paramI4, paramI5, exponentStep 
         integer(2), dimension(3)  :: typs, typs3
         integer(1)                :: rc   
         logical                   :: oneMapOnly, skip 
@@ -1021,15 +1027,44 @@ MODULE GameMap
                startInd = waitingAction 
            end if
 
+           waitingAction = 0
+           waiting       = .FALSE.
+
            do ind2 = startInd, size(actions(ind)%actionList), 1  
               select case(actions(ind)%actionList(ind2)%typ)
               case(ACTION_TYPE_PAUSE)
                    paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
                    paused  = (paramI1 == 1) 
 
+                   if (paused .EQV. .FALSE.) then
+                       call setTextPanelActive(.FALSE.)
+                   else  
+                       call stopMovingAll() 
+                   end if  
+
               case(ACTION_TYPE_TEXTPANEL)
                    paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
-                   call setTextPanelActive((paramI1 == 1)) 
+                   if (paramI1 == 1) paused = .TRUE.
+
+                   call setTextPanelActive((paramI1 == 1))
+                   call stopMovingAll() 
+ 
+              case(ACTION_TYPE_TEXT) 
+                   paramC1 = actions(ind)%actionList(ind2)%paramList(getLang()+1)%getAsChar()
+                   paramI2 = actions(ind)%actionList(ind2)%paramList(4)%getAsInt()
+                   paramC3 = actions(ind)%actionList(ind2)%paramList(5)%getAsChar()
+
+                   paused = .TRUE.
+                   call setTextPanelActive(.TRUE.)
+                   call setBigTextBuffer(paramC1, paramI2, paramC3) 
+   
+                   deallocate(paramC1, stat = rc) 
+                   deallocate(paramC3, stat = rc) 
+                   call stopMovingAll() 
+
+                   waitingAction = ind2 + 1
+                   waiting = .TRUE.
+                   return
 
               case(ACTION_TYPE_DISABLEAREA)
                    call runAreaThings(actions(ind)%actionList(ind2)%paramList(1)%getAsChar())
@@ -1217,6 +1252,41 @@ MODULE GameMap
 
            return 
         end do
+
+    end subroutine
+
+    subroutine stopMovingAll()
+        integer(1)                :: ind    
+        type(SpritePoz), pointer  :: follower
+        if (printRoutineNames) call writeOutDebug("stopMovingAll")        
+
+        call stopMoving(playerOnMap)
+    
+        if (allocated(followers)) then
+            if (size(followers) > 0) then
+                do ind = 1, size(followers), 1
+                   if (followers(ind) == "") cycle
+                   call addPointerByName(follower, LAYER_PLAYGROUND, followers(ind))
+                   call stopMoving(follower) 
+                end do
+            end if
+        end if
+
+        call reorderPoz(LAYER_PLAYGROUND)
+        call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)
+    end subroutine
+
+    subroutine stopMoving(p) 
+        type(SpritePoz), pointer  :: p
+        character(2)              :: dir
+        character(NAME_MAX_LEN)   :: n
+        if (printRoutineNames) call writeOutDebug("stopMoving")
+
+        n   = layerBlocks(p%bufferNum)%spriteList(p%ind)%imageF%name
+        dir = getDirFromName(n)
+
+        call p%changeSprite(p%objectD%getSprite("stand" // trim(dir)))
+        call p%idleCounter%timerRestart()
 
     end subroutine
 

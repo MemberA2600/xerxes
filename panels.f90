@@ -6,23 +6,159 @@ MODULE panels
     USE RESID
     USE ImageFactory
     USE Screen
+    USE winapis
+    USE Tia
+    USE inputreader
 
     IMPLICIT NONE
 
     PRIVATE
-    PUBLIC                          :: drawPanels, initPanelImageFiles, passThings, setTextPanelActive
+    PUBLIC                          :: drawPanels, initPanelImageFiles, passThings, setTextPanelActive, &
+                                       setBigTextBuffer, checkBigTextBuffer
 
     logical, parameter              :: printRoutineNames = .FALSE.
     
     type(imageFile)                 :: panelAva, panelTop, panelBottom, panelText, &
                                        fontNames, fontSpeech
 
-    logical                         :: bigTextActive = .FALSE., paused = .FALSE.
+    logical                         :: bigTextActive = .FALSE., paused = .FALSE., pressedJoy2 = .FALSE.
     integer(1)                      :: mapTyp = MAP_WALKING
 
     integer(2)                      :: bigTextX, bigTextY, bigTextYP 
+    integer(2), parameter           :: bigtextFontRelativeYStartPoint = 40, &
+                                       bigtextFontRelativeXStartPoint = 55 
+
+    character(:), allocatable       :: bigTextBuffer
+    type(counterTimer)              :: bigTextTimer
+
+    integer(1), parameter           :: speechFontW = 9, speechFontH = 12
+    integer(2)                      :: writeSpeed    
+    character(NAME_MAX_LEN)         :: tiaName
+    
+    integer(2)                      :: textIndex
 
     contains
+
+    subroutine drawText()
+        integer(2) :: currentX, currentY
+        integer(2) :: ind, fontInd, x, y
+        integer(1) :: rc
+    
+        if (getInGameControl(IND_JOY_BUTTON2)) then
+            if (.not. pressedJoy2) then
+                pressedJoy2 = .TRUE.
+        
+                if (allocated(bigTextBuffer)) then
+                    deallocate(bigTextBuffer, stat = rc)
+                    if (rc /= 0) call displayDebug("Failed to deallocate Big Text Buffer!")
+                end if
+            end if
+        else
+            pressedJoy2 = .FALSE.
+        end if
+    
+        if (.not. allocated(bigTextBuffer)) return
+    
+        currentY = bigTextY + bigtextFontRelativeYStartPoint
+        currentX = bigTextX + bigtextFontRelativeXStartPoint
+
+        if (getInGameControl(IND_JOY_BUTTON1)) then
+            if (textIndex < len_trim(bigTextBuffer)) then
+                textIndex = textIndex + 5
+                if (textIndex > len_trim(bigTextBuffer)) textIndex = len_trim(bigTextBuffer)
+                call bigTextTimer%timerRestart()
+            end if
+        else
+            if (bigTextTimer%timerEnded() .AND. &
+                textIndex < len_trim(bigTextBuffer)) then
+        
+                textIndex = textIndex + 1
+        
+                if (tiaName /= "") call playTIAbyName(tiaName, 0)
+        
+                call bigTextTimer%timerRestart()
+            end if
+        end if    
+
+        do ind = 1, textIndex, 1
+    
+            if (bigTextBuffer(ind:ind) == "|") then
+                currentX = bigTextX + bigtextFontRelativeXStartPoint
+                currentY = currentY + speechFontH + 1
+                cycle
+            end if
+
+            fontInd = getFontIndex(bigTextBuffer(ind:ind))
+    
+            if (fontInd > 0) then
+    
+                x = mod(fontInd - 1, 16) *  speechFontW + 1
+                y = ((fontInd - 1) / 16) * (speechFontH + 1) + 1
+    
+                call fontSpeech%addPartToScreenBuffer( &
+                    1, LAYER_FOREGROUND, currentX, currentY, NO_FILTER, &
+                    x, x + speechFontW - 1, y, y + speechFontH - 1)
+    
+                currentX = currentX + speechFontW + 1
+    
+                if (currentX > bigTextX + panelText%img%width - &
+                    speechFontW - bigtextFontRelativeXStartPoint) then
+    
+                    currentX = bigTextX + bigtextFontRelativeXStartPoint
+                    currentY = currentY + speechFontH + 1
+    
+                end if
+            end if
+        end do
+    
+    end subroutine
+
+    function getFontIndex(c) result(r)
+        character(1), intent(in) :: c
+        integer(2)               :: r
+    
+        character(*), parameter :: fontChars = &
+            "0123456789abcdef" // &
+            "ghijklmnopqrstuv" // &
+            "wxyzáéóöõúüûäßAB" // &
+            "CDEFGHIJKLMNOPQR" // &
+            "STUVWXYZÁÉÓÖÕÚÜÛ" // &
+            "Ä:;?!""%&'()+-,./" // &
+            achar(92) // "_ "
+    
+        r = int(index(fontChars, c), 2)
+    
+    end function
+
+    function checkBigTextBuffer() result(r)
+        logical     :: r
+
+        if (printRoutineNames) call writeOutDebug("checkBigTextBuffer")
+        r = .FALSE.
+    
+        if (allocated(bigTextBuffer)) r = (len_trim(bigTextBuffer) > 0 .OR. (bigTextTimer%timerEnded()))
+
+    end function
+
+    subroutine setBigTextBuffer(text, ws, tia)
+        character(*)                :: text, tia
+        integer(1)                  :: rc
+        integer(2)                  :: ws    
+        logical                     :: inp
+
+        if (allocated(bigTextBuffer)) then
+           deallocate(bigTextBuffer, stat = rc) 
+           if (rc /= 0) call displayDebug("Failed to deallocate bigTextBuffer!") 
+        end if 
+
+        writeSpeed    = ws
+        bigTextBuffer = text
+        tiaName       = tia
+        textIndex     = 0
+
+        call bigTextTimer%timerStart((writeSpeed + 1) * PERFECT_WAIT * 5)
+
+    end subroutine
 
     subroutine setTextPanelActive(c)
         logical             :: c
@@ -100,6 +236,8 @@ MODULE panels
         end if
         
         call panelText%addToScreenBuffer(1, LAYER_FOREGROUND, bigTextX, bigTextY, NO_FILTER)
+
+        if (bigTextY == bigTextYP) call drawText()
 
     end subroutine
 

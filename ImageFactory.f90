@@ -417,8 +417,8 @@ MODULE ImageFactory
 
               color = this%img%frames(frameNum, xPix, yPix)  
 
-              xOnBuff = xPix + x - 1 
-              yOnBuff = yPix + y - 1  
+              xOnBuff = xPix + x - startX
+              yOnBuff = yPix + y - startY
             
               if (xOnBuff > wOfScreenBuffer .OR. yOnBuff > hOfScreenBuffer .OR. & 
                   xOnBuff < 1               .OR. yOnBuff < 1) cycle    
