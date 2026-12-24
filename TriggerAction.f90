@@ -71,13 +71,14 @@ MODULE TriggerAction
 
     type trigger
          integer(kind=1)                      :: typ
-         logical                              :: or
+         logical                              :: or = .FALSE.
          type(var), dimension(:), allocatable :: paramList   
 
     end type
 
     type triggerGroup
         character(NAME_MAX_LEN), dimension(:), allocatable :: actions 
+        logical                                            :: deactiv = .FALSE., oneTime = .FALSE.
         type(trigger), dimension(:), allocatable           :: triggerList
         contains
         
@@ -588,6 +589,7 @@ MODULE TriggerAction
            if (rc /= 0) call displayDebug("Failed to allocate the triggerGroup!")
         end if
 
+        tg%deactiv = .FALSE.
         triggers(size(triggers)) = tg 
 
     end subroutine 
@@ -788,12 +790,14 @@ MODULE TriggerAction
 
     subroutine compile(validate, mapType)
         logical                   :: validate
-        character(:), allocatable :: txtT, txtA, errorText
+        character(:), allocatable :: txtT, txtA, errorText1, errorText2, errorText
         integer(1)                :: rc, maptype
         if (printRoutineNames) call writeOutDebug("compile")
 
         call removeTriggersAndActions()
         errorText      = ""
+        errorText1     = ""
+        errorText2     = ""
 
         if (validate) then
             call WDialogPutString(IDF_Errors, "")
@@ -810,8 +814,35 @@ MODULE TriggerAction
             txtA = actionText
         end if
 
-        call compileOnePart(ACTION_MODE , txtA, errorText, mapType)
-        call compileOnePart(TRIGGER_MODE, txtT, errorText, mapType)
+        call compileOnePart(ACTION_MODE , txtA, errorText1, mapType)
+
+        if (allocated(errorText1)) then
+            if (len_trim(errorText1) > 0) &
+            errorText = "Actions:" // achar(13) // achar(10) // "----------------" // &
+                         achar(13) // achar(10)  //  trim(errorText1) 
+
+            deallocate(errorText1, stat = rc)  
+            if (rc /= 0) call displayDebug("Failed to deallocate errorText!") 
+        end if
+
+        call compileOnePart(TRIGGER_MODE, txtT, errorText2, mapType)
+
+        if (allocated(errorText2)) then
+            if (len_trim(errorText2) > 0) then
+                if (allocated(errorText)) then
+                    if (len_trim(errorText) > 0) errorText = trim(errorText) // achar(13) // achar(10)
+                end if
+
+                errorText = trim(errorText) // achar(13) // achar(10) // "Triggers:" &
+                          // achar(13) // achar(10) // "----------------" // &
+                             achar(13) // achar(10) //  trim(errorText2) 
+
+            end if
+
+            deallocate(errorText2, stat = rc)  
+            if (rc /= 0) call displayDebug("Failed to deallocate errorText!") 
+        end if
+
 
         if (allocated(errorText )) then
             if (validate) then
@@ -968,7 +999,7 @@ MODULE TriggerAction
         type(actionGroup)                        :: tempActionGroup
 
         integer(2), intent(in)                   :: groupNum 
-        integer(8)                               :: ind, startInd, closeTriggerPos
+        integer(8)                               :: ind, startInd, closeTriggerPos, counter
         integer(2)                               :: countTriggerCloser, bracketLevel 
         character(:), allocatable                :: triggerPart, actionPart
         integer(1)                               :: rc, mapType
@@ -1037,12 +1068,27 @@ MODULE TriggerAction
                             if ( rc /= 0 ) call displayDebug("Failed to deallocate tempTriggerGroup Actions!")
                         end if    
 
-                        allocate(tempTriggerGroup%actions(size(tempActionGroup%actionList)), stat = RC)
+                        counter = 0
+                        do ind = 1, size(tempActionGroup%actionList), 1
+                           if (tempActionGroup%actionList(ind)%typ == ACTION_TYPE_CALL) counter = counter + 1 
+                        end do                        
+
+                        allocate(tempTriggerGroup%actions(counter), stat = RC)
 
                         if ( rc /= 0 ) call displayDebug("Failed to allocate tempTriggerGroup Actions!")
+                        counter = 0
+
+                        tempTriggerGroup%oneTime = .FALSE. 
+                        tempTriggerGroup%deactiv = .FALSE. 
 
                         do ind = 1, size(tempActionGroup%actionList), 1
-                            tempTriggerGroup%actions(ind) = tempActionGroup%actionList(ind)%paramList(1)%getAsChar() 
+                           select case(tempActionGroup%actionList(ind)%typ)
+                           case(ACTION_TYPE_CALL)
+                               counter = counter + 1 
+                               tempTriggerGroup%actions(counter) = tempActionGroup%actionList(ind)%paramList(1)%getAsChar() 
+                           case(ACTION_TYPE_DEACTIVATE) 
+                               tempTriggerGroup%oneTime = .TRUE. 
+                           end select 
                         end do
                     end if
                 end if
@@ -1150,8 +1196,8 @@ MODULE TriggerAction
         integer(1), dimension(3)      :: typs
         if (printRoutineNames) call writeOutDebug("statement2Trigger")
 
-        tempTrigger%typ = 0
-        tempTrigger%OR = OR
+        tempTrigger%typ     = 0
+        tempTrigger%OR      = OR
 
         do ind = 1, size(commandList), 1
            if (commandList(ind)%name == statementStruct%command) then
@@ -1238,6 +1284,14 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_DEBUG
                case("disableArea")
                      tempAction%typ = ACTION_TYPE_DISABLEAREA
+               case("pause")
+                     tempAction%typ = ACTION_TYPE_PAUSE
+               case("textPanel")
+                     tempAction%typ = ACTION_TYPE_TEXTPANEL
+               case("deactivate")
+                     tempAction%typ = ACTION_TYPE_DEACTIVATE
+               case("wait")
+                     tempAction%typ = ACTION_TYPE_WAIT
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1337,10 +1391,17 @@ MODULE TriggerAction
                      
                    call fetchStatement(trim(adjustl(statementText)), statementStruct, errorText, groupNum, actionNum, ACTION_MODE, maptype) 
 
-                   if (errorText == "") then
-                       if (statementStruct%command == "call" .AND. (callOnly .EQV. .FALSE.)) call buildError(errorText, groupNum, actionNum, 0, "inActionsCallNotAllowed", statementStruct%command)
-                       if (statementStruct%command /= "call" .AND. (callOnly .EQV. .TRUE. )) call buildError(errorText, groupNum, actionNum, 0, "inTriggerOnlyCallAllowed", statementStruct%command)
-                   end if 
+                    if (errorText == "") then
+                        if (actionAllowedInTrigger(statementStruct%command) .NEQV. callOnly) then
+                            if (callOnly) then
+                                call buildError(errorText, groupNum, actionNum, 0, &
+                                    "inTriggersNotAllowed", statementStruct%command)
+                            else
+                                call buildError(errorText, groupNum, actionNum, 0, &
+                                    "inActionsNotAllowed", statementStruct%command)
+                            end if
+                        end if
+                    end if
 
                    if (errorText == "") then
                        call statement2Action(statementStruct, tempAction) 
@@ -1372,6 +1433,17 @@ MODULE TriggerAction
 
     end subroutine
 
+    function actionAllowedInTrigger(c) result(r)
+        character(*)                :: c
+        logical                     :: r
+        
+        if (c == "call" .OR. c == "deactivate") then
+            r = .TRUE.
+        else
+            r = .FALSE.
+        end if
+
+    end function
 
     subroutine fetchStatement(statementText, statementStruct, errorText, groupNum, actionNum, at, maptype)
         character(*)                             :: statementText

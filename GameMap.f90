@@ -124,9 +124,13 @@ MODULE GameMap
     real                                        :: waitMulti 
 
     type(backUpData)                       :: backup
-    type(Clock)                            :: elapsedTimeClock, attackClock
+    type(Clock)                            :: elapsedTimeClock, attackClock, waitClock
     
     type(clock), dimension(:), allocatable :: customClocks
+
+    logical    :: waiting = .FALSE.
+    integer(8) :: waitingTriggerGRPNum = 0, waitingActionListNum = 0, waitingAction = 0
+
 
     contains
 !
@@ -686,11 +690,14 @@ MODULE GameMap
             call runTriggers(.FALSE.)
             call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
 
-            call standIdleChange()
+            call passThings(currentMap%typ, paused)
 
             select case(currentMap%typ) 
             case(MAP_WALKING) 
+                call elapsedTimeClock%runClock()
+
                 if (paused .EQV. .FALSE.) then
+                    call standIdleChange()
                     do while (movementIdle%timerEnded())
                         call movePlayerWalking()
                         movementIdle%started = (movementIdle%started + &
@@ -698,7 +705,6 @@ MODULE GameMap
                         if (size(followers) > 0) call followersFollow()
                     end do
 
-                    call elapsedTimeClock%runClock()
                     call attackClock%runClock()
 
                     if (allocated(customClocks)) then
@@ -707,7 +713,7 @@ MODULE GameMap
                         end do
                     end if
                 else
-
+                    call waitClock%runClock()
                 end if
 
                 if (lockCameraToPlayer .EQV. .TRUE.) then
@@ -785,47 +791,87 @@ MODULE GameMap
     subroutine runTriggers(mapStarted)
         logical, intent(in) :: mapStarted
         logical             :: passed
-        integer(8)          :: ind, ind2, startIndex, endIndex, triggerCount
+        integer(8)          :: ind, ind2, startIndex, endIndex, triggerCount, startIndex2, startIndex3
         if (printRoutineNames) call writeOutDebug("runTriggers")
     
         if ((.not. allocated(triggers))  .OR. &
             (.not. allocated(actions ))) return
 
+        if (waiting .EQV. .FALSE.) then
+            waitingTriggerGRPNum = 0
+            waitingActionListNum = 0
+            waitingAction        = 0
+        else
+            if (waitClock%getClockTimeAsSec() > 0) return
+            paused = .FALSE.
+            call passThings(currentMap%typ, paused)
+        end if
+
+        if (waitingTriggerGRPNum == 0) then
+            startIndex2 = 1
+        else    
+            startIndex2 = waitingTriggerGRPNum 
+        end if
+
         triggerGroups: &
-        do ind = 1, size(triggers)
+        do ind = startIndex2, size(triggers), 1
 
-            if (allocated(triggers(ind)%triggerList) .EQV. .FALSE.) cycle triggerGroups
-            if (allocated(triggers(ind)%actions)     .EQV. .FALSE.) cycle triggerGroups
-
-            triggerCount = size(triggers(ind)%triggerList, kind=8)
-            if (triggerCount == 0) cycle triggerGroups
+            if (waiting .EQV. .FALSE.) then
+                if (allocated(triggers(ind)%triggerList) .EQV. .FALSE.)    cycle triggerGroups
+                if (allocated(triggers(ind)%actions)     .EQV. .FALSE.)    cycle triggerGroups
+                if ((triggers(ind)%deactiv) .AND. (triggers(ind)%oneTime)) cycle triggerGroups
     
-            startIndex = 1
-            do while (startIndex <= triggerCount)
-                endIndex = startIndex
-                do while (endIndex < triggerCount)
-                    if (.not. triggers(ind)%triggerList(endIndex)%OR) exit
-                    endIndex = endIndex + 1
+                triggerCount = size(triggers(ind)%triggerList, kind=8)
+                if (triggerCount == 0) cycle triggerGroups
+        
+                startIndex = 1
+                do while (startIndex <= triggerCount)
+                    endIndex = startIndex
+                    do while (endIndex < triggerCount)
+                        if (.not. triggers(ind)%triggerList(endIndex)%OR) exit
+                        endIndex = endIndex + 1
+                    end do
+        
+                    do ind2 = startIndex, endIndex
+                        if (triggers(ind)%triggerList(ind2)%typ == TRIGGER_TYPE_STARTMAP) then
+                            passed = mapStarted
+                        else
+                            passed = checkTrigger(triggers(ind)%triggerList(ind2))
+                        end if
+                        if (passed) exit
+                    end do
+        
+                    if (passed .EQV. .FALSE.) cycle triggerGroups
+    
+                    startIndex = endIndex + 1
                 end do
+            end if
     
-                do ind2 = startIndex, endIndex
-                    if (triggers(ind)%triggerList(ind2)%typ == TRIGGER_TYPE_STARTMAP) then
-                        passed = mapStarted
-                    else
-                        passed = checkTrigger(triggers(ind)%triggerList(ind2))
-                    end if
-                    if (passed) exit
-                end do
-    
-                if (passed .EQV. .FALSE.) cycle triggerGroups
+            if (waitingActionListNum == 0) then
+                startIndex3 = 1    
+            else
+                startIndex3 = waitingActionListNum
+            end if
 
-                startIndex = endIndex + 1
+            do ind2 = startIndex3, size(triggers(ind)%actions)
+               call runAction(triggers(ind)%actions(ind2))
+               if (waiting) then
+                   waitingTriggerGRPNum = ind
+                   waitingActionListNum = ind2 
+                   exit triggerGroups
+               end if  
             end do
-    
-            do ind2 = 1, size(triggers(ind)%actions)
-                call runAction(triggers(ind)%actions(ind2))
-            end do
+
+            if (triggers(ind)%oneTime) triggers(ind)%deactiv = .TRUE. 
+
         end do triggerGroups
+
+        if (waiting .EQV. .FALSE.) then
+            waitingTriggerGRPNum = 0
+            waitingActionListNum = 0
+            waitingAction        = 0
+        end if
+
     end subroutine
 
     function checkTrigger(t) result(r)
@@ -956,7 +1002,7 @@ MODULE GameMap
 
     subroutine runAction(actionName) 
         character(*)              :: actionName
-        integer(8)                :: ind, ind2
+        integer(8)                :: ind, ind2, startInd, t
         character(:), allocatable :: paramC1, paramC2, paramC3
         integer(4)                :: paramI1, paramI2, paramI3, exponentStep 
         integer(2), dimension(3)  :: typs, typs3
@@ -969,8 +1015,22 @@ MODULE GameMap
            if (actionName /= actions(ind)%name) cycle 
            if (.not. allocated(actions(ind)%actionList)) return
 
-           do ind2 = 1, size(actions(ind)%actionList), 1  
+           if (waitingAction == 0) then
+               startInd = 1
+           else
+               startInd = waitingAction 
+           end if
+
+           do ind2 = startInd, size(actions(ind)%actionList), 1  
               select case(actions(ind)%actionList(ind2)%typ)
+              case(ACTION_TYPE_PAUSE)
+                   paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
+                   paused  = (paramI1 == 1) 
+
+              case(ACTION_TYPE_TEXTPANEL)
+                   paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
+                   call setTextPanelActive((paramI1 == 1)) 
+
               case(ACTION_TYPE_DISABLEAREA)
                    call runAreaThings(actions(ind)%actionList(ind2)%paramList(1)%getAsChar())
 
@@ -1135,9 +1195,26 @@ MODULE GameMap
 
                    deallocate(paramC1, stat = rc) 
                    deallocate(paramC2, stat = rc) 
+              case(ACTION_TYPE_WAIT) 
+                   if (ind2 /= size(actions(ind)%actionList)) then 
+                       paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
+                       paramI2 = actions(ind)%actionList(ind2)%paramList(2)%getAsInt()
+                       paramI3 = actions(ind)%actionList(ind2)%paramList(3)%getAsInt()
+
+                       t = 3600 * paramI1 + 60 * paramI2 + paramI3 
+
+                       if (t > 0) then 
+                           waitingAction = ind2 + 1
+                           waiting       = .TRUE. 
+                           call waitClock%startClock("Waiting", paramI1, paramI2, paramI3, .TRUE., 0, 0, 0)
+                           return 
+                       end if 
+                   end if 
               end select
            end do 
         
+           if (waiting .EQV. .FALSE.) waitingAction = 0
+
            return 
         end do
 
@@ -2623,9 +2700,14 @@ MODULE GameMap
         call playMusic("")
         call movementIdle%timerStart(PERFECT_WAIT * 6)
 
+        waiting = .FALSE.
+        paused  = .FALSE.
+        waitingTriggerGRPNum = 0
+        waitingActionListNum = 0
+        waitingAction        = 0
+
         call runTriggers(.TRUE.)
         if (playerOnMapName == "" .AND. currentMap%typ /= MAP_WATCHING) call displayDebug("No Player Unit set!")
-        paused = .FALSE.
 
     end subroutine 
 
@@ -2863,6 +2945,7 @@ MODULE GameMap
 !       call attackClock%startClock("Attack", 0, 0, 0, .TRUE., 0, 0, 0)
 
         call compile(.FALSE., currentMap%typ)
+        call passThings(currentMap%typ, paused)
 
         if (dbg) call displayDebug("Done.")
         r = .TRUE.

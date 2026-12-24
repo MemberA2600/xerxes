@@ -11,3 +11,7 @@ displayDebug;7;1;char;value;null;null;null
 enter;1;0;area;null;null;null;null
 disableArea;1;1;area;null;null;null;null
 elapsedTime;7;0;int;int;int;null;null
+pause;3;1;bool;null;null;null;null
+textPanel;3;1;bool;null;null;null;null
+deactivate;7;1;null;null;null;null;null
+wait;7;1;int;int;int;null;null

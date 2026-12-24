@@ -10,14 +10,37 @@ MODULE panels
     IMPLICIT NONE
 
     PRIVATE
-    PUBLIC                          :: drawPanels, initPanelImageFiles
+    PUBLIC                          :: drawPanels, initPanelImageFiles, passThings, setTextPanelActive
 
     logical, parameter              :: printRoutineNames = .FALSE.
     
     type(imageFile)                 :: panelAva, panelTop, panelBottom, panelText, &
                                        fontNames, fontSpeech
 
+    logical                         :: bigTextActive = .FALSE., paused = .FALSE.
+    integer(1)                      :: mapTyp = MAP_WALKING
+
+    integer(2)                      :: bigTextX, bigTextY, bigTextYP 
+
     contains
+
+    subroutine setTextPanelActive(c)
+        logical             :: c
+        if (printRoutineNames) call writeOutDebug("setTextPanelActive")
+
+        bigTextActive = c
+
+    end subroutine
+
+    subroutine passThings(m, p)
+        logical    :: p
+        integer(1) :: m
+        if (printRoutineNames) call writeOutDebug("passThings")
+
+        mapTyp = m
+        paused = p
+
+    end subroutine
 
     subroutine initPanelImageFiles()
         if (printRoutineNames) call writeOutDebug("initImageFiles")
@@ -53,14 +76,47 @@ MODULE panels
         call fontNames%loadImage()
         call fontSpeech%loadImage()
 
+        bigTextX  = (WOfScreenBuffer / 2) - (panelText%img%width / 2) 
+        bigTextYP =  HOfScreenBuffer - panelText%img%height
+        bigTextY  =  HOfScreenBuffer
+
     end subroutine
 
     subroutine drawPanels()
+        integer(1)             :: pixelSpeed         
+
         if (printRoutineNames) call writeOutDebug("drawPanels")
 
-        
+        if (paused .EQV. .FALSE.) then
+            bigTextActive = .FALSE. 
+        end if
 
+        pixelSpeed = calcPixelSpeed(bigTextYP - bigTextY, 2) 
+
+        if (bigTextActive) then
+            if (bigTextY > bigTextYP)       bigTextY = bigTextY - pixelSpeed           
+        else
+            if (bigTextY < HOfScreenBuffer) bigTextY = bigTextY + pixelSpeed             
+        end if
+        
+        call panelText%addToScreenBuffer(1, LAYER_FOREGROUND, bigTextX, bigTextY, NO_FILTER)
 
     end subroutine
+
+    function calcPixelSpeed(inp, div) result(pixelSpeed)
+        integer(1)                :: pixelSpeed, div
+        integer(1), parameter     :: multi = 30         
+        integer(2)                :: inp       
+
+        if (printRoutineNames) call writeOutDebug("calcPixelSpeed")
+
+        pixelSpeed = inp / div
+
+        if (pixelSpeed < 0)             pixelSpeed = pixelSpeed * -1
+
+        if (pixelSpeed > div * multi) pixelSpeed = div * multi
+        if (pixelSpeed < 1)             pixelSpeed = 1
+
+    end function 
 
 END MODULE panels

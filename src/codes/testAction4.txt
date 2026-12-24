@@ -16,4 +16,5 @@
 
   name(test3),
   setValue(5secs,F,T),
-  displayDebug(test, 5 seconds were elapsed!)!
+  pauseGame(T),
+  textPanel(T)!

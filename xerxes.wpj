@@ -23,6 +23,8 @@ FILE    7 imagefactory.f90
 FILE    7 inpout.f90
 FILE    7 inputreader.f90
 FILE    7 opl3.f90
+FILE    7 panels.f90
+FILE    7 realclock.f90
 FILE    5 resid.f90
 FILE    3 resource.rc
 FILE    7 screen.f90
