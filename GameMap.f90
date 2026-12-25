@@ -1116,6 +1116,7 @@ MODULE GameMap
                    paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
                    paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()                    
                    paramC3 = actions(ind)%actionList(ind2)%paramList(3)%getAsChar()         
+                   paramC4 = actions(ind)%actionList(ind2)%paramList(3)%getAsChar()         
 
                    typs  = getTyps(paramC1, .TRUE.) 
                    typs3 = getTyps(paramC3, .TRUE.) 
@@ -1204,11 +1205,12 @@ MODULE GameMap
                                end if
                                                 
                                if (skip .EQV. .FALSE.) then 
-                                   if (typs(3) == TYPE_VARIABLE) then 
-                                       call setMapVarAsInt(paramC1, int(paramI2, 2), getOneMapOnlySettings(paramC1)) 
-                                   else 
-                                       call setMapVarAsInt(paramC3, int(paramI2, 2), getOneMapOnlySettings(paramC3)) 
-                                   end if 
+                                   call setMapVarAsInt(paramC4, int(paramI2, 2), (getOneMapOnlySettings(paramC1) .OR. getOneMapOnlySettings(paramC3)) ) 
+                                   !if (typs(3) == TYPE_VARIABLE) then 
+                                   !    call setMapVarAsInt(paramC1, int(paramI2, 2), getOneMapOnlySettings(paramC1)) 
+                                   !else 
+                                   !    call setMapVarAsInt(paramC3, int(paramI2, 2), getOneMapOnlySettings(paramC3)) 
+                                   !end if 
                                end if 
                            end if 
                        end if 

@@ -3,8 +3,7 @@
 #                 #
   name(spawnUnits),
   spawnPlayer(XerxesHealerMap,PlayerSpawner001),
-  addFollower(ChiakiNormMapF),
-  setValue(5secs,T,T)! 
+  addFollower(ChiakiNormMapF)! 
  
   name(test1),
   displayDebug(test, This is a one-time area!),

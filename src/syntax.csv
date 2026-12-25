@@ -6,7 +6,7 @@ spawnPlayer;1;1;player;spawner;null;null;null;null;null
 addFollower;1;1;follower;null;null;null;null;null;null
 setValue;7;1;char;value;bool;null;null;null;null
 ifValue;7;0;value;compare;value;null;null;null;null
-math;7;1;value;arithmetic;value;null;null;null;null
+math;7;1;value;arithmetic;value;char;null;null;null
 displayDebug;7;1;char;value;null;null;null;null;null
 enter;1;0;area;null;null;null;null;null;null
 disableArea;1;1;area;null;null;null;null;null;null

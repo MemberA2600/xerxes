@@ -24,14 +24,15 @@ MODULE panels
     logical                         :: bigTextActive = .FALSE., paused = .FALSE., pressedJoy2 = .FALSE.
     integer(1)                      :: mapTyp = MAP_WALKING
 
-    integer(2)                      :: bigTextX, bigTextY, bigTextYP 
+    integer(2)                      :: bigTextX, bigTextY, bigTextYP, startInd
     integer(2), parameter           :: bigtextFontRelativeYStartPoint = 40, &
-                                       bigtextFontRelativeXStartPoint = 55 
+                                       bigtextFontRelativeXStartPoint = 55, &
+                                       bigtextFontMaxLines            = 7  
 
     character(:), allocatable       :: bigTextBuffer
     type(counterTimer)              :: bigTextTimer
 
-    integer(1), parameter           :: speechFontW = 9, speechFontH = 12
+    integer(1), parameter           :: speechFontW = 9, speechFontH = 17
     integer(2)                      :: writeSpeed    
     character(NAME_MAX_LEN)         :: tiaName
     
@@ -41,7 +42,7 @@ MODULE panels
 
     subroutine drawText()
         integer(2) :: currentX, currentY
-        integer(2) :: ind, fontInd, x, y
+        integer(2) :: ind, fontInd, x, y, lineCount, firstNewLine
         integer(1) :: rc
     
         if (getInGameControl(IND_JOY_BUTTON2)) then
@@ -59,8 +60,10 @@ MODULE panels
     
         if (.not. allocated(bigTextBuffer)) return
     
-        currentY = bigTextY + bigtextFontRelativeYStartPoint
-        currentX = bigTextX + bigtextFontRelativeXStartPoint
+        currentY     = bigTextY + bigtextFontRelativeYStartPoint
+        currentX     = bigTextX + bigtextFontRelativeXStartPoint
+        lineCount    = 1
+        firstNewLine = 0
 
         if (getInGameControl(IND_JOY_BUTTON1)) then
             if (textIndex < len_trim(bigTextBuffer)) then
@@ -80,11 +83,16 @@ MODULE panels
             end if
         end if    
 
-        do ind = 1, textIndex, 1
+        do ind = startInd, textIndex, 1
     
             if (bigTextBuffer(ind:ind) == "|") then
                 currentX = bigTextX + bigtextFontRelativeXStartPoint
                 currentY = currentY + speechFontH + 1
+                lineCount = lineCount + 1
+                if (firstNewLine == 0) firstNewLine = ind
+
+                if (lineCount > bigtextFontMaxLines) startInd = firstNewLine + 1
+
                 cycle
             end if
 
@@ -104,9 +112,13 @@ MODULE panels
                 if (currentX > bigTextX + panelText%img%width - &
                     speechFontW - bigtextFontRelativeXStartPoint) then
     
-                    currentX = bigTextX + bigtextFontRelativeXStartPoint
-                    currentY = currentY + speechFontH + 1
-    
+                    currentX  = bigTextX + bigtextFontRelativeXStartPoint
+                    currentY  = currentY + speechFontH + 1
+                    lineCount = lineCount + 1
+                    if (firstNewLine == 0) firstNewLine = ind
+
+                    if (lineCount > bigtextFontMaxLines) startInd = firstNewLine + 1
+
                 end if
             end if
         end do
@@ -155,6 +167,7 @@ MODULE panels
         bigTextBuffer = text
         tiaName       = tia
         textIndex     = 0
+        startInd      = 1
 
         call bigTextTimer%timerStart((writeSpeed + 1) * PERFECT_WAIT * 5)
 
