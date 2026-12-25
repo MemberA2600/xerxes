@@ -48,11 +48,13 @@ MODULE panels
         if (getInGameControl(IND_JOY_BUTTON2)) then
             if (.not. pressedJoy2) then
                 pressedJoy2 = .TRUE.
-        
+                
                 if (allocated(bigTextBuffer)) then
                     deallocate(bigTextBuffer, stat = rc)
                     if (rc /= 0) call displayDebug("Failed to deallocate Big Text Buffer!")
                 end if
+
+                bigTextActive = .FALSE.
             end if
         else
             pressedJoy2 = .FALSE.

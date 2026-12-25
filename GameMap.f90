@@ -808,6 +808,7 @@ MODULE GameMap
         else
             if (waitClock%getClockTimeAsSec() > 0) return
             paused = .FALSE.
+            
             call passThings(currentMap%typ, paused)
         end if
 
@@ -1042,13 +1043,6 @@ MODULE GameMap
                        call stopMovingAll() 
                    end if  
 
-              case(ACTION_TYPE_TEXTPANEL)
-                   paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
-                   if (paramI1 == 1) paused = .TRUE.
-
-                   call setTextPanelActive((paramI1 == 1))
-                   call stopMovingAll() 
- 
               case(ACTION_TYPE_TEXT) 
                    paramC1 = actions(ind)%actionList(ind2)%paramList(getLang()+1)%getAsChar()
                    paramI2 = actions(ind)%actionList(ind2)%paramList(4)%getAsInt()
@@ -1116,102 +1110,91 @@ MODULE GameMap
                    paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
                    paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()                    
                    paramC3 = actions(ind)%actionList(ind2)%paramList(3)%getAsChar()         
-                   paramC4 = actions(ind)%actionList(ind2)%paramList(3)%getAsChar()         
+                   paramC4 = actions(ind)%actionList(ind2)%paramList(4)%getAsChar()         
 
                    typs  = getTyps(paramC1, .TRUE.) 
                    typs3 = getTyps(paramC3, .TRUE.) 
 
- 
-                   if (typs(3) /= TYPE_VARIABLE .AND. typs3(3) /= TYPE_VARIABLE) then
-                       call displayDebug("One of math's first or third params must be a variable! " // paramC1 // " " // paramC3) 
-                   else  
-                       if (typs(1) /= VAR_INT .OR. typs(2) == TYPE_BOOL) then
-                           call displayDebug("param1 is not an integer!" // paramC1) 
+                   if (typs(1) /= VAR_INT .OR. typs(2) == TYPE_BOOL) then
+                       call displayDebug("param1 is not an integer!" // paramC1) 
+                   else 
+                       if (typs3(1) /= VAR_INT .OR. typs3(2) == TYPE_BOOL) then
+                           call displayDebug("param3 is not an integer!" // paramC3) 
                        else 
-                           if (typs3(1) /= VAR_INT .OR. typs3(2) == TYPE_BOOL) then
-                               call displayDebug("param3 is not an integer!" // paramC3) 
-                           else 
-                               if (typs(3) == TYPE_VARIABLE) then 
-                                   paramI1 = getMapVarAsInt(paramC1) 
-                               else
-                                   paramI1 = strToNum(paramC1)     
-                               end if 
+                           if (typs(3) == TYPE_VARIABLE) then 
+                               paramI1 = getMapVarAsInt(paramC1) 
+                           else
+                               paramI1 = strToNum(paramC1)     
+                           end if 
 
-                               if (typs3(3) == TYPE_VARIABLE) then 
-                                   paramI3 = getMapVarAsInt(paramC3) 
-                               else
-                                   paramI3 = strToNum(paramC3)     
-                               end if 
+                           if (typs3(3) == TYPE_VARIABLE) then 
+                               paramI3 = getMapVarAsInt(paramC3) 
+                           else
+                               paramI3 = strToNum(paramC3)     
+                           end if 
 
-                               skip = .FALSE. 
-
-                               select case(paramC2) 
-                               case(add) 
-                                    paramI2 = paramI1 + paramI3 
-                               case(minus)
-                                    paramI2 = paramI1 - paramI3
-                               case(multi)
-                                    paramI2 = paramI1 * paramI3 
-                               case(divide)
-                                    if (paramI3 /= 0) then
-                                        paramI2 = paramI1 / paramI3 
-                                    else
-                                        call displayDebug("Zero Division! " // paramC1 // " " // paramC3 )
-                                        skip = .TRUE.
-                                    end if
-                               case(modul)
-                                    if (paramI3 /= 0) then
-                                        paramI2 = modulo(paramI1, paramI3) 
-                                    else
-                                        call displayDebug("Zero Mod Division! " // paramC1 // " " // paramC3 )
-                                        skip = .TRUE.
-                                    end if
-                               case(power)
-                                    if (paramI3 < 0) then
-                                        call displayDebug("Negative exponent in integer power!")
-                                        skip = .TRUE.
-                                    else
-                                        paramI2 = 1
+                           skip = .FALSE. 
+                           select case(paramC2) 
+                           case(add) 
+                                paramI2 = paramI1 + paramI3 
+                           case(minus)
+                                paramI2 = paramI1 - paramI3
+                           case(multi)
+                                paramI2 = paramI1 * paramI3 
+                           case(divide)
+                                if (paramI3 /= 0) then
+                                    paramI2 = paramI1 / paramI3 
+                                else
+                                    call displayDebug("Zero Division! " // paramC1 // " " // paramC3 )
+                                    skip = .TRUE.
+                                end if
+                           case(modul)
+                                if (paramI3 /= 0) then
+                                    paramI2 = modulo(paramI1, paramI3) 
+                                 else
+                                    call displayDebug("Zero Mod Division! " // paramC1 // " " // paramC3 )
+                                    skip = .TRUE.
+                                end if
+                           case(power)
+                                if (paramI3 < 0) then
+                                    call displayDebug("Negative exponent in integer power!")
+                                    skip = .TRUE.
+                                else
+                                    paramI2 = 1
                                 
-                                        do exponentStep = 1, paramI3
-                                            paramI2 = paramI2 * paramI1
-                                
-                                            if (paramI2 < -32768 .or. paramI2 > 32767) then
-                                                call displayDebug("Power overflow! " // paramC1 // " " // paramC3)
-                                                skip = .TRUE.
-                                                exit
-                                            end if
-                                        end do
-                                    end if      
-                                case(root)   
-                                    if (paramI3 /= 0) then
-                                        if (paramI1 < 0 .OR. paramI3 < 0) then
-                                            call displayDebug("Negative Integer on Root! " // paramC1 // " " // paramC3 )
+                                    do exponentStep = 1, paramI3
+                                        paramI2 = paramI2 * paramI1
+                               
+                                        if (paramI2 < -32768 .or. paramI2 > 32767) then
+                                            call displayDebug("Power overflow! " // paramC1 // " " // paramC3)
                                             skip = .TRUE.
-                                        else
-                                            paramI2 = paramI1 ** (1.0 / real(paramI3)) 
+                                            exit
                                         end if
-                                    else
-                                        call displayDebug("Zero Division on Root! " // paramC1 // " " // paramC3 )
+                                    end do
+                                end if      
+                            case(root)   
+                                if (paramI3 /= 0) then
+                                    if (paramI1 < 0 .OR. paramI3 < 0) then
+                                        call displayDebug("Negative Integer on Root! " // paramC1 // " " // paramC3 )
                                         skip = .TRUE.
+                                    else
+                                        paramI2 = paramI1 ** (1.0 / real(paramI3)) 
                                     end if
-                               end select 
+                                else
+                                    call displayDebug("Zero Division on Root! " // paramC1 // " " // paramC3 )
+                                    skip = .TRUE.
+                                end if
+                           end select 
 
-                               if (skip .EQV. .FALSE.) then 
-                                   if (paramI2 > 32767 .OR. paramI2 < -32768) then
-                                       call displayDebug("Overlow! " // paramC1 // " " // paramC2 // " " // paramC3)
-                                       skip = .TRUE.
-                                   end if 
-                               end if
-                                                
-                               if (skip .EQV. .FALSE.) then 
-                                   call setMapVarAsInt(paramC4, int(paramI2, 2), (getOneMapOnlySettings(paramC1) .OR. getOneMapOnlySettings(paramC3)) ) 
-                                   !if (typs(3) == TYPE_VARIABLE) then 
-                                   !    call setMapVarAsInt(paramC1, int(paramI2, 2), getOneMapOnlySettings(paramC1)) 
-                                   !else 
-                                   !    call setMapVarAsInt(paramC3, int(paramI2, 2), getOneMapOnlySettings(paramC3)) 
-                                   !end if 
+                           if (skip .EQV. .FALSE.) then 
+                               if (paramI2 > 32767 .OR. paramI2 < -32768) then
+                                   call displayDebug("Overlow! " // paramC1 // " " // paramC2 // " " // paramC3)
+                                   skip = .TRUE.
                                end if 
+                           end if
+                                             
+                           if (skip .EQV. .FALSE.) then 
+                               call setMapVarAsInt(paramC4, int(paramI2, 2), (getOneMapOnlySettings(paramC1) .OR. getOneMapOnlySettings(paramC3)) ) 
                            end if 
                        end if 
                    end if 

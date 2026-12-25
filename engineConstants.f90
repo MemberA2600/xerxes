@@ -209,10 +209,9 @@ MODULE engineConstants
                               ACTION_TYPE_MATH        = 6  ,&
                               ACTION_TYPE_DISABLEAREA = 7  ,&
                               ACTION_TYPE_PAUSE       = 8  ,&
-                              ACTION_TYPE_TEXTPANEL   = 9  ,&
-                              ACTION_TYPE_DEACTIVATE  = 10 ,&
-                              ACTION_TYPE_WAIT        = 11 ,&
-                              ACTION_TYPE_TEXT        = 12 ,&
+                              ACTION_TYPE_DEACTIVATE  = 9  ,&
+                              ACTION_TYPE_WAIT        = 10 ,&
+                              ACTION_TYPE_TEXT        = 11 ,&
                               ACTION_TYPE_DEBUG       = -128     
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &

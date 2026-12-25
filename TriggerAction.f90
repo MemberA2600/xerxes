@@ -1288,8 +1288,6 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_DISABLEAREA
                case("pause")
                      tempAction%typ = ACTION_TYPE_PAUSE
-               case("textPanel")
-                     tempAction%typ = ACTION_TYPE_TEXTPANEL
                case("deactivate")
                      tempAction%typ = ACTION_TYPE_DEACTIVATE
                case("wait")
