@@ -986,7 +986,7 @@ MODULE GameMap
     subroutine runAction(actionName) 
         character(*)              :: actionName
         integer(8)                :: ind, ind2, startInd, t
-        character(:), allocatable :: paramC1, paramC2, paramC3, paramC4, paramC5
+        character(:), allocatable :: paramC1, paramC2, paramC3, paramC4, paramC5, paramC6, paramC7
         integer(4)                :: paramI1, paramI2, paramI3, paramI4, paramI5, exponentStep 
         integer(2), dimension(3)  :: typs, typs3
         integer(1)                :: rc   
@@ -1040,13 +1040,18 @@ MODULE GameMap
                    paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
                    paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()
                    paramC3 = actions(ind)%actionList(ind2)%paramList(3)%getAsChar()
+                   paramI4 = actions(ind)%actionList(ind2)%paramList(4)%getAsInt()
+                   paramC5 = actions(ind)%actionList(ind2)%paramList(5)%getAsChar()
+                   paramC6 = actions(ind)%actionList(ind2)%paramList(6)%getAsChar()
 
                    paused = .TRUE.
 
-                   call setAva(paramI1, paramC2, paramC3)  
+                   call setAva(paramI1, paramC2, paramC3, paramI4, paramC5, paramC6)  
 
                    deallocate(paramC2, stat = rc)
                    deallocate(paramC3, stat = rc)  
+                   deallocate(paramC5, stat = rc)  
+                   deallocate(paramC6, stat = rc)  
 
               case(ACTION_TYPE_DELAVA)
                    paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()

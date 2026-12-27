@@ -170,7 +170,7 @@
                    if (editMode) call playTIAbyName("StartUp", 0)  
                    call WMenuSetState(ID_DEV, ItemEnabled, 1)  
                else             
-                   call loadMapByNameAndRunIt(firstMap)
+                    call prepareStartGame()
                end if 
                call WMenuSetState(ID_SoundInput, ItemEnabled, 1)  
 
@@ -254,12 +254,7 @@
                     call UnitChooser()
 
               CASE (ID_STARTGAME)
-                    editMode        = .FALSE.
-                    mapEditorActive = .FALSE.
-                    call initPanelImageFiles()
-                    call disableSolidity("Area")                    
-
-                    call loadMapByNameAndRunIt(firstMap)
+                    call prepareStartGame()
 
               CASE (ID_ENGLISH:ID_DEUTSCH)
                     call setLang(MESSAGE%VALUE1 - ID_ENGLISH) 
@@ -316,6 +311,14 @@
       STOP
 
       CONTAINS  
+
+      subroutine prepareStartGame()
+            editMode        = .FALSE.
+            mapEditorActive = .FALSE.
+            call initPanelImageFiles()
+            call disableSolidity("Area")                    
+            call loadMapByNameAndRunIt(firstMap)
+      end subroutine  
 
       subroutine setMenuLabels()
             call WMenuSetString(ID_SoundInput       , trim(getWordInCurrentLang( "settings"           )))

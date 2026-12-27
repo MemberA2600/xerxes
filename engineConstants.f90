@@ -163,6 +163,11 @@ MODULE engineConstants
                                         FLY_INIT_HOVERING = 10,  &
                                         FLY_INIT_FYLING   = 96
 
+    integer(1), parameter            :: AVA_NORMAL   = 1,  &
+                                        AVA_BLINKING = 2,  &
+                                        AVA_SPEAKING = 3,  &
+                                        AVA_NONE     = 0    
+
     character(NAME_MAX_LEN), parameter :: tia_default     = "Puking Ears              ", &
                                           opl2_default    = "Original Plastic Lobotomy", &      
                                           img_default     = "Sexy Sprite              ", &

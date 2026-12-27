@@ -127,7 +127,6 @@ fighting => Küzdelem
 watching => Mozizás
 width => Hosszúság
 height => Szélesség:
-wind => Szél
 defaultFloorType => Alapértelmezett Padló:
 basicSettings => Alapbeállítások
 weather => Idõjárás

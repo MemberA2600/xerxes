@@ -127,7 +127,6 @@ fighting => Kämpfen
 watching => Zuschauen
 width => Breite:
 height => Höhe:
-wind => Wind
 defaultFloorType => Standardbodentyp:
 basicSettings => Grundeneinstellungen
 weather => Wetter

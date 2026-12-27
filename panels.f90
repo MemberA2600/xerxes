@@ -10,6 +10,7 @@ MODULE panels
     USE Tia
     USE inputreader
     USE dict
+    USE subs
 
     IMPLICIT NONE
 
@@ -34,27 +35,66 @@ MODULE panels
     character(:), allocatable       :: bigTextBuffer
     type(counterTimer)              :: bigTextTimer
 
-    integer(1), parameter           :: speechFontW = 9, speechFontH = 17, nameFontW = 9, nameFontH = 17
+    integer(1), parameter           :: speechFontW = 9, speechFontH = 17, nameFontW = 9, nameFontH = 17, &
+                                       avaStartXY = 29 
     integer(2)                      :: writeSpeed    
     character(NAME_MAX_LEN)         :: tiaName
     
     integer(2)                      :: textIndex
     integer(1)                      :: filter
 
+    type Avatar
+        type(imageFile)             :: img, bg
+        integer(1)                  :: ind, mode = 0
+        type(counterTimer)          :: timer
+        character(NAME_MAX_LEN)     :: nextOne
+    end type
+
     type AvaPanel
          integer(2)                 :: x, y, sleepX, sleepY, actX, actY
          character(NAME_MAX_LEN)    :: name = ""
          logical                    :: active   
+         type(Avatar)               :: ava
 
          contains   
          
          procedure ::      drawName => drawName
+         procedure ::      drawAva  => drawAva
+
     end type
 
     type(AvaPanel), dimension(3),   &
                     target          :: avaPanels
     type(AvaPanel), pointer         :: leftAva, middleAva, rightAva 
     contains
+
+    subroutine drawAva(this)
+        class(AvaPanel), intent(inout) :: this
+        if (printRoutineNames) call writeOutDebug("drawAva")
+
+        if (this%ava%mode == 0) return
+
+        if (this%ava%timer%timerEnded()) then
+            call this%ava%timer%timerRestart()
+
+            select case(this%ava%mode)
+            case (AVA_BLINKING)
+                 if ((randInt(0, 255) > 249) .OR. this%ava%ind > 1) this%ava%ind = this%ava%ind + 1
+            case (AVA_SPEAKING)
+                 !this%ava%ind = randInt(1, this%ava%img%img%numOfFrames)
+            case default
+                 this%ava%ind = this%ava%ind + 1
+
+            end select
+
+            if (this%ava%ind > this%ava%img%img%numOfFrames) this%ava%ind = 1
+            
+        end if
+
+        call this%ava%img%addToScreenBuffer(this%ava%ind, LAYER_FOREGROUND, &
+             this%x + avaStartXY, this%y + avaStartXY, filter)
+
+    end subroutine
 
     subroutine drawName(this)
         class(AvaPanel), intent(inout) :: this
@@ -83,9 +123,9 @@ MODULE panels
 
     end subroutine
 
-    subroutine setAva(num, name, picName)
-        integer(1)              :: num
-        character(*)            :: name, picName
+    subroutine setAva(num, name, picName, mode, bgName, nextOne)
+        integer(1)              :: num, mode
+        character(*)            :: name, picName, bgName, nextOne
         character(NAME_MAX_LEN) :: n  
         if (printRoutineNames) call writeOutDebug("setAva")
 
@@ -99,7 +139,29 @@ MODULE panels
             avaPanels(num)%name = n
         end if
    
+        call setAvaImg(num, mode, picName)
+        avaPanels(num)%ava%nextOne = nextOne
     end subroutine
+
+    subroutine setAvaImg(num, mode, picName)
+        integer(1)              :: mode, num
+        character(*)            :: picName
+        if (printRoutineNames) call writeOutDebug("setAvaImg")
+
+        avaPanels(num)%ava%ind     = 1
+        avaPanels(num)%ava%mode    = mode
+        if (mode == AVA_SPEAKING) then
+            call avaPanels(num)%ava%timer%timerStart(getTimerTime())
+        else
+            call avaPanels(num)%ava%timer%timerStart(PERFECT_WAIT)
+        end if
+
+        avaPanels(num)%ava%img%name     = "Ava" // picName 
+        avaPanels(num)%ava%img%nameLen  = len_trim(avaPanels(num)%ava%img%name)
+        avaPanels(num)%ava%img%fileName = trim(avaPanels(num)%ava%img%name) // ".xxp"
+
+        call avaPanels(num)%ava%img%loadImage()
+    end subroutine 
 
     subroutine delAva(num)
         integer(1)          :: num, ind
@@ -111,6 +173,22 @@ MODULE panels
            end if 
         end do
 
+    end subroutine
+
+    subroutine speak(mode)
+        integer(1) :: num
+        logical    :: mode        
+
+        do num = 1, 3, 1 
+           if (avaPanels(num)%ava%mode == AVA_SPEAKING) then
+               if (mode) then   
+                   avaPanels(num)%ava%ind = randInt(1, avaPanels(num)%ava%img%img%numOfFrames)
+               else
+                   call setAvaImg(num, AVA_BLINKING, avaPanels(num)%ava%nextOne)
+               end if
+            end if
+        end do
+    
     end subroutine
 
     subroutine drawText()
@@ -129,13 +207,15 @@ MODULE panels
                 end if
 
                 bigTextActive = .FALSE.
+                call speak(.FALSE.)
             end if
         else
             pressedJoy2 = .FALSE.
         end if
     
         if (.not. allocated(bigTextBuffer)) return
-    
+        if (textIndex == len_trim(bigTextBuffer)) call speak(.FALSE.)
+
         currentY     = bigTextY + bigtextFontRelativeYStartPoint
         currentX     = bigTextX + bigtextFontRelativeXStartPoint
         lineCount    = 1
@@ -144,7 +224,12 @@ MODULE panels
         if (getInGameControl(IND_JOY_BUTTON1)) then
             if (textIndex < len_trim(bigTextBuffer)) then
                 textIndex = textIndex + 5
-                if (textIndex > len_trim(bigTextBuffer)) textIndex = len_trim(bigTextBuffer)
+                if (textIndex > len_trim(bigTextBuffer)) then
+                    textIndex = len_trim(bigTextBuffer)
+                else
+                    call speak(.TRUE.)
+                end if
+
                 call bigTextTimer%timerRestart()
             end if
         else
@@ -156,7 +241,9 @@ MODULE panels
                 if (tiaName /= "") call playTIAbyName(tiaName, 0)
         
                 call bigTextTimer%timerRestart()
+                call speak(.TRUE.)
             end if
+            
         end if    
 
         do ind = startInd, textIndex, 1
@@ -230,11 +317,22 @@ MODULE panels
 
     end function
 
+    function getTimerTime() result(r)
+        integer         :: r
+
+        if (printRoutineNames) call writeOutDebug("getTimerTime")
+
+        r = (writeSpeed + 1) * PERFECT_WAIT * 5
+
+    end function
+
     subroutine setBigTextBuffer(text, ws, tia)
         character(*)                :: text, tia
-        integer(1)                  :: rc
+        integer(1)                  :: rc, num
         integer(2)                  :: ws    
         logical                     :: inp
+
+        if (printRoutineNames) call writeOutDebug("setBigTextBuffer")
 
         if (allocated(bigTextBuffer)) then
            deallocate(bigTextBuffer, stat = rc) 
@@ -247,7 +345,13 @@ MODULE panels
         textIndex     = 0
         startInd      = 1
 
-        call bigTextTimer%timerStart((writeSpeed + 1) * PERFECT_WAIT * 5)
+        call bigTextTimer%timerStart(getTimerTime())
+
+        do num = 1, 3, 1
+           if (avaPanels(num)%ava%mode == AVA_SPEAKING) then
+               call avaPanels(num)%ava%timer%timerStart(getTimerTime()) 
+           end if 
+        end do
 
     end subroutine
 
@@ -332,9 +436,10 @@ MODULE panels
 
         do num = 1, 3, 1
            avaPanels(num)%active = .FALSE. 
-           avaPanels(num)%x      = avaPanels(num)%sleepX
-           avaPanels(num)%y      = avaPanels(num)%sleepY
-           avaPanels(num)%name   = "" 
+           avaPanels(num)%x        = avaPanels(num)%sleepX
+           avaPanels(num)%y        = avaPanels(num)%sleepY
+           avaPanels(num)%name     = "" 
+           avaPanels(num)%ava%mode = AVA_NONE 
         end do
         
     end subroutine
@@ -386,13 +491,13 @@ MODULE panels
                 call movePanelAxis(avaPanels(num)%y, &
                                    avaPanels(num)%sleepY, &
                                    avaPanels(num)%actY)
-        
             end if
-        
+               
+            call avaPanels(num)%drawAva() 
             call panelAva%addToScreenBuffer(1, LAYER_FOREGROUND, &
                  avaPanels(num)%x, avaPanels(num)%y, NO_FILTER)
-        
             call avaPanels(num)%drawName()
+
         end do
 
     end subroutine

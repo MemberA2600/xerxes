@@ -127,7 +127,6 @@ fighting => Fighting
 watching => Watching
 width => Width:
 height => Height:
-wind => Wind
 defaultFloorType => Default Floor Type:
 basicSettings => Basic Settings
 weather => Weather
