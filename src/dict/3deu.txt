@@ -203,3 +203,4 @@ seconds => Sekunden
 add => Hinzufügen
 update => Aktualizieren
 areaColor => Gebietsfarbe:
+Xerxes => Xerxes

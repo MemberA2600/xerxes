@@ -203,3 +203,4 @@ seconds => seconds
 add => Add
 update => Update
 areaColor => Area Color:
+Xerxes => Xerxes

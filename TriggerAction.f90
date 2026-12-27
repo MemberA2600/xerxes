@@ -1294,6 +1294,10 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_WAIT
                case("text")
                      tempAction%typ = ACTION_TYPE_TEXT
+               case("ava")
+                     tempAction%typ = ACTION_TYPE_AVA
+               case("delAva")
+                     tempAction%typ = ACTION_TYPE_DELAVA
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then

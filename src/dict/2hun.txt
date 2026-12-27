@@ -203,3 +203,4 @@ seconds => másodpercig
 add => Hozzáad
 update => Frissít
 areaColor => Zónaszín:
+Xerxes => Xerxész

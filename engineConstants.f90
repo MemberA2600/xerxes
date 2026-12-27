@@ -212,6 +212,8 @@ MODULE engineConstants
                               ACTION_TYPE_DEACTIVATE  = 9  ,&
                               ACTION_TYPE_WAIT        = 10 ,&
                               ACTION_TYPE_TEXT        = 11 ,&
+                              ACTION_TYPE_AVA         = 12 ,&
+                              ACTION_TYPE_DELAVA      = 13 ,&
                               ACTION_TYPE_DEBUG       = -128     
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &

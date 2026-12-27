@@ -1057,9 +1057,25 @@ MODULE GameMap
                    call stopMovingAll() 
 
                    waitingAction = ind2 + 1
-                   waiting = .TRUE.
+                   waiting       = .TRUE.
                    return
 
+              case(ACTION_TYPE_AVA)
+                   paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
+                   paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()
+                   paramC3 = actions(ind)%actionList(ind2)%paramList(3)%getAsChar()
+
+                   paused = .TRUE.
+
+                   call setAva(paramI1, paramC2, paramC3)  
+
+                   deallocate(paramC2, stat = rc)
+                   deallocate(paramC3, stat = rc)  
+
+              case(ACTION_TYPE_DELAVA)
+                   paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
+
+                   call delAva(paramI1)   
               case(ACTION_TYPE_DISABLEAREA)
                    call runAreaThings(actions(ind)%actionList(ind2)%paramList(1)%getAsChar())
 

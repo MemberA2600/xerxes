@@ -9,12 +9,13 @@ MODULE panels
     USE winapis
     USE Tia
     USE inputreader
+    USE dict
 
     IMPLICIT NONE
 
     PRIVATE
     PUBLIC                          :: drawPanels, initPanelImageFiles, passThings, setTextPanelActive, &
-                                       setBigTextBuffer, checkBigTextBuffer
+                                       setBigTextBuffer, checkBigTextBuffer, setAva, delAva
 
     logical, parameter              :: printRoutineNames = .FALSE.
     
@@ -27,23 +28,95 @@ MODULE panels
     integer(2)                      :: bigTextX, bigTextY, bigTextYP, startInd
     integer(2), parameter           :: bigtextFontRelativeYStartPoint = 40, &
                                        bigtextFontRelativeXStartPoint = 55, &
-                                       bigtextFontMaxLines            = 7  
+                                       bigtextFontMaxLines            = 7 , &
+                                       avaTextDestFromBottom          = 29   
 
     character(:), allocatable       :: bigTextBuffer
     type(counterTimer)              :: bigTextTimer
 
-    integer(1), parameter           :: speechFontW = 9, speechFontH = 17
+    integer(1), parameter           :: speechFontW = 9, speechFontH = 17, nameFontW = 9, nameFontH = 17
     integer(2)                      :: writeSpeed    
     character(NAME_MAX_LEN)         :: tiaName
     
     integer(2)                      :: textIndex
 
+    type AvaPanel
+         integer(2)                 :: x, y, sleepX, sleepY, actX, actY
+         character(NAME_MAX_LEN)    :: name = ""
+         logical                    :: active   
+
+         contains   
+         
+         procedure ::      drawName => drawName
+    end type
+
+    type(AvaPanel), dimension(3),   &
+                    target          :: avaPanels
+    type(AvaPanel), pointer         :: leftAva, middleAva, rightAva 
     contains
+
+    subroutine drawName(this)
+        class(AvaPanel), intent(inout) :: this
+        integer(2)                     :: startX, allY, fontInd, x, y
+        integer(1)                     :: num
+
+        if (printRoutineNames) call writeOutDebug("drawName")
+
+        if (len_trim(this%name)            == 0) return
+
+        startX = this%x + (panelAva%img%width  / 2) - ((len_trim(this%name) * nameFontW) / 2)
+        allY   = this%y +  panelAva%img%height - avaTextDestFromBottom 
+
+        do num = 1, len_trim(this%name), 1
+           fontInd = getFontIndex(this%name(num:num))
+
+           if (fontInd > 0) then
+              x = mod(fontInd - 1, 16) *  nameFontW + 1
+              y = ((fontInd - 1) / 16) * (nameFontH + 1) + 1
+
+              call fontNames%addPartToScreenBuffer(1, LAYER_FOREGROUND, &
+                   startX + ((num - 1) * nameFontW), allY, NO_FILTER, &
+                   x, x + nameFontW - 1, y, y + nameFontH - 1)            
+           end if
+        end do
+
+    end subroutine
+
+    subroutine setAva(num, name, picName)
+        integer(1)              :: num
+        character(*)            :: name, picName
+        character(NAME_MAX_LEN) :: n  
+        if (printRoutineNames) call writeOutDebug("setAva")
+
+        avaPanels(num)%active = .TRUE.
+
+        n = getWordInCurrentLang(name)
+
+        if (n == "!!!") then
+            avaPanels(num)%name = name
+        else
+            avaPanels(num)%name = n
+        end if
+   
+    end subroutine
+
+    subroutine delAva(num)
+        integer(1)          :: num, ind
+        if (printRoutineNames) call writeOutDebug("delAva")
+
+        do ind = 1, 3, 1
+           if (ind == num .OR. num == 0) then 
+               avaPanels(num)%active = .FALSE. 
+           end if 
+        end do
+
+    end subroutine
 
     subroutine drawText()
         integer(2) :: currentX, currentY
         integer(2) :: ind, fontInd, x, y, lineCount, firstNewLine
         integer(1) :: rc
+        if (printRoutineNames) call writeOutDebug("drawText")
     
         if (getInGameControl(IND_JOY_BUTTON2)) then
             if (.not. pressedJoy2) then
@@ -129,8 +202,7 @@ MODULE panels
 
     function getFontIndex(c) result(r)
         character(1), intent(in) :: c
-        integer(2)               :: r
-    
+        integer(2)               :: r  
         character(*), parameter :: fontChars = &
             "0123456789abcdef" // &
             "ghijklmnopqrstuv" // &
@@ -139,6 +211,9 @@ MODULE panels
             "STUVWXYZÁÉÓÖÕÚÜÛ" // &
             "Ä:;?!""%&'()+-,./" // &
             achar(92) // "_ "
+
+        if (printRoutineNames) call writeOutDebug("getFontIndex")
+
     
         r = int(index(fontChars, c), 2)
     
@@ -194,6 +269,9 @@ MODULE panels
     end subroutine
 
     subroutine initPanelImageFiles()
+        integer(1)            :: num
+        integer(1), parameter :: distance = 15
+
         if (printRoutineNames) call writeOutDebug("initImageFiles")
 
         panelAva%name         = "PanelAva"
@@ -231,15 +309,48 @@ MODULE panels
         bigTextYP =  HOfScreenBuffer - panelText%img%height
         bigTextY  =  HOfScreenBuffer
 
+        leftAva   => avaPanels(1)
+        middleAva => avaPanels(2)
+        rightAva  => avaPanels(3)
+
+        leftAva%sleepX   = panelAva%img%width  * -1
+        leftAva%sleepY   = distance
+        leftAva%actY     = leftAva%sleepY
+        leftAva%actX     = distance 
+
+        rightAva%sleepX  = WOfScreenBuffer 
+        rightAva%sleepY  = distance
+        rightAva%actY    = rightAva%sleepY
+        rightAva%actX    = WOfScreenBuffer - distance - panelAva%img%width 
+
+        middleAva%sleepX = (WOfScreenBuffer / 2) - (panelAva%img%width / 2) 
+        middleAva%sleepY = panelAva%img%height * -1        
+        middleAva%actX   = middleAva%sleepX
+        middleAva%actY   = distance
+
+        do num = 1, 3, 1
+           avaPanels(num)%active = .FALSE. 
+           avaPanels(num)%x      = avaPanels(num)%sleepX
+           avaPanels(num)%y      = avaPanels(num)%sleepY
+           avaPanels(num)%name   = "" 
+        end do
+        
     end subroutine
 
     subroutine drawPanels()
-        integer(1)             :: pixelSpeed         
+        integer(1)             :: pixelSpeed, num
 
         if (printRoutineNames) call writeOutDebug("drawPanels")
 
         if (paused .EQV. .FALSE.) then
-            bigTextActive = .FALSE. 
+            bigTextActive    = .FALSE. 
+            leftAVA%active   = .FALSE.
+            middleAVA%active = .FALSE.   
+            rightAVA%active  = .FALSE.
+        end if
+
+        if ((leftAVA%active) .OR. (middleAVA%active) .OR. (rightAVA%active)) then
+            bigTextActive = .TRUE. 
         end if
 
         pixelSpeed = calcPixelSpeed(bigTextYP - bigTextY, 2) 
@@ -254,22 +365,70 @@ MODULE panels
 
         if (bigTextY == bigTextYP) call drawText()
 
+        do num = 1, 3, 1
+        
+            if (avaPanels(num)%active) then
+        
+                call movePanelAxis(avaPanels(num)%x, &
+                                   avaPanels(num)%actX)
+        
+                call movePanelAxis(avaPanels(num)%y, &
+                                   avaPanels(num)%actY)
+        
+            else
+        
+                call movePanelAxis(avaPanels(num)%x, &
+                                   avaPanels(num)%sleepX, &
+                                   avaPanels(num)%actX)
+        
+                call movePanelAxis(avaPanels(num)%y, &
+                                   avaPanels(num)%sleepY, &
+                                   avaPanels(num)%actY)
+        
+            end if
+        
+            call panelAva%addToScreenBuffer(1, LAYER_FOREGROUND, &
+                 avaPanels(num)%x, avaPanels(num)%y, NO_FILTER)
+        
+            call avaPanels(num)%drawName()
+        end do
+
     end subroutine
 
     function calcPixelSpeed(inp, div) result(pixelSpeed)
-        integer(1)                :: pixelSpeed, div
-        integer(1), parameter     :: multi = 30         
-        integer(2)                :: inp       
-
+        integer(1)            :: pixelSpeed, div
+        integer(1), parameter :: multi = 30
+        integer(2)            :: inp, speed
         if (printRoutineNames) call writeOutDebug("calcPixelSpeed")
+    
+        speed = abs(inp / div)
+        speed = min(speed, div * multi)
+        speed = max(speed, 1)
+    
+        pixelSpeed = int(speed, 1)
+    
+    end function
 
-        pixelSpeed = inp / div
-
-        if (pixelSpeed < 0)             pixelSpeed = pixelSpeed * -1
-
-        if (pixelSpeed > div * multi) pixelSpeed = div * multi
-        if (pixelSpeed < 1)             pixelSpeed = 1
-
-    end function 
+    subroutine movePanelAxis(pos, destination, origin)
+        integer(2), intent(inout)        :: pos
+        integer(2), intent(in)           :: destination
+        integer(2), intent(in), optional :: origin
+        integer(1)                       :: pixelSpeed
+    
+        if (pos == destination) return
+    
+        if (present(origin)) then
+            pixelSpeed = calcPixelSpeed(pos - origin, 2)
+        else
+            pixelSpeed = calcPixelSpeed(destination - pos, 2)
+        end if
+    
+        if (pos < destination) then
+            pos = min(pos + pixelSpeed, destination)
+        else
+            pos = max(pos - pixelSpeed, destination)
+        end if
+    
+    end subroutine
 
 END MODULE panels
