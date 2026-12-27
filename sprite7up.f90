@@ -473,12 +473,11 @@ MODULE sprite7up
 
     end subroutine
 
-    subroutine changeSpriteEditor(this, wind)
+    subroutine changeSpriteEditor(this)
         class(spritePoz), intent(inout) :: this        
-        logical                         :: wind
         if (printRoutineNames) call writeOutDebug("changeSpriteEditor")
        
-        call this%changeSprite(this%objectD%getEditorSprite(wind, .FALSE., &
+        call this%changeSprite(this%objectD%getEditorSprite(.FALSE., &
              layerBlocks(this%bufferNum)%spriteList(this%ind)%imageF%name  ))
 
     end subroutine
@@ -686,26 +685,7 @@ MODULE sprite7up
         integer(1)          :: num
         if (printRoutineNames) call writeOutDebug("getWaitTime")
 
-        if (len_trim(name) >= 5) then
-            if (name(1:5) == "Water") then
-                if (name == "WaterWind") then
-                    waitTime = PERFECT_WAIT * getSpeed() 
-                else
-                    waitTime = PERFECT_WAIT * 1.5 * getSpeed() 
-                end if
-                return 
-            end if
-
-            do num = 1, len_trim(name) - 3, 1
-               if (name(num:num + 3) == "Wind") then 
-                   waitTime = PERFECT_WAIT * 0.75 * getSpeed() 
-                   return 
-               end if 
-            end do 
-
-        end if
-
-        select case(layer)
+         select case(layer)
         case(LAYER_WEATHER)
             waitTime = PERFECT_WAIT / 3 * getSpeed()      
         case default
@@ -999,9 +979,8 @@ MODULE sprite7up
 
     end subroutine
 
-    subroutine setWeather(w, wind)
+    subroutine setWeather(w)
         integer(1)      :: w
-        logical         :: wind
         integer(4)      :: bufferN, ind
         if (printRoutineNames) call writeOutDebug("setWeather")
 
@@ -1017,19 +996,11 @@ MODULE sprite7up
         case(WEATHER_DAY_RAIN)    
              defaultFilter = NO_FILTER
 
-             if (wind) then 
-                call createSpriteObjWeather("RainWind", "RainWind", defaultFilter, "")
-             else
-                call createSpriteObjWeather("Rain", "Rain", defaultFilter, "")
-             end if
+             call createSpriteObjWeather("Rain", "Rain", defaultFilter, "")
         case(WEATHER_NIGHT_RAIN)    
              defaultFilter = FILTER_BLUE  
 
-             if (wind) then              
-                call createSpriteObjWeather("RainWind", "RainWind", defaultFilter, "")
-             else
-                call createSpriteObjWeather("Rain", "Rain", defaultFilter, "")
-             end if
+             call createSpriteObjWeather("Rain", "Rain", defaultFilter, "")
         end select
 
         do bufferN = 1, layerNum, 1

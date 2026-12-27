@@ -175,15 +175,12 @@ MODULE engineConstants
        
      
     character(NAME_MAX_LEN), dimension(1) , target :: singleSpriteList       = (/ "default" /)
-    character(NAME_MAX_LEN), dimension(24), target :: mapCharacterSpriteList = (/&
+    character(NAME_MAX_LEN), dimension(16), target :: mapCharacterSpriteList = (/&
     "standN", "standNW", "standW", "standSW", "standS", "standSE", "standE", "standNE", &
-    "walkN" , "walkNW" , "walkW" , "walkSW" , "walkS" , "walkSE" , "walkE" , "walkNE" , &
-    "windN" , "windNW" , "windW" , "windSW" , "windS" , "windSE" , "windE" , "windNE"   /)
+    "walkN" , "walkNW" , "walkW" , "walkSW" , "walkS" , "walkSE" , "walkE" , "walkNE" /)
+    character(NAME_MAX_LEN), dimension(6) , target :: sixColors     = (/ "color1", "color2", "color3", "color4", "color5", "color6"/)
 
     CHARACTER(NAME_MAX_LEN), parameter :: firstMap = "TerrainX"
-
-    character(NAME_MAX_LEN), dimension(2) , target :: twoSpriteList = (/ "normal", "wind"/)
-    character(NAME_MAX_LEN), dimension(6) , target :: sixColors     = (/ "color1", "color2", "color3", "color4", "color5", "color6"/)
 
     character(2), dimension(8), parameter :: directions = (/ &
     "N ", "NW", "W ", "SW", "S ", "SE", "E ", "NE" /)    

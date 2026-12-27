@@ -75,9 +75,9 @@ MODULE GameObject
 
     end subroutine
 
-    function getEditorSprite(this, wind, init, current) result(r)
+    function getEditorSprite(this, init, current) result(r)
         class(objectData)              :: this
-        logical                        :: wind, init 
+        logical                        :: init 
         character(NAME_MAX_LEN)        :: r
         character(*)                   :: current
         integer(1)                     :: num
@@ -85,20 +85,8 @@ MODULE GameObject
         if (printRoutineNames) call writeOutDebug("getEditorSprite")
 
         select case(this%name)
-        case("Water")    
-            if (wind) then
-                r = "WaterWind"
-            else
-                r = "Water"
-            end if 
         case default
             select case(this%objType)
-            case(TYPE_TREE)
-                if (wind) then 
-                    r = this%getSprite("wind") 
-                else
-                    r = this%getSprite("normal") 
-                end if
             case(TYPE_AREA)
                 if (current == "") then
                     r = this%getSprite(sixColors(1))
@@ -107,11 +95,7 @@ MODULE GameObject
                 end if
             case(TYPE_PLAYER_MAP)
 9966            if (init .EQV. .TRUE.) then
-                    if (wind .EQV. .TRUE.) then
-                        r = this%getSprite("wind"  // directions(randint(1, 8)))
-                    else
-                        r = this%getSprite("stand" // directions(randint(1, 8)))
-                    end if
+                    r = this%getSprite("stand" // directions(randint(1, 8)))
                 else
                     dir = getDirFromName(current)
 
@@ -123,12 +107,7 @@ MODULE GameObject
                     if (num < 1) num = 8
                     if (num > 8) num = 1
     
-                    if (wind) then 
-                        r = this%getSprite("wind"   // directions(num))
-                    else
-                        r = this%getSprite("stand"  // directions(num))
-                    end if
-                    
+                    r = this%getSprite("stand"  // directions(num))                   
                 end if
             case(TYPE_FOLLOWER_MAP)
                 goto 9966
@@ -272,9 +251,7 @@ MODULE GameObject
            case(TYPE_PLAYER_MAP) 
                 spriteNameListPointers(num)%spriteNameList => mapCharacterSpriteList 
            case(TYPE_FOLLOWER_MAP) 
-                spriteNameListPointers(num)%spriteNameList => mapCharacterSpriteList 
-           case(TYPE_TREE) 
-                spriteNameListPointers(num)%spriteNameList => twoSpriteList    
+                spriteNameListPointers(num)%spriteNameList => mapCharacterSpriteList   
            case(TYPE_AREA) 
                 spriteNameListPointers(num)%spriteNameList => sixColors
            case default             

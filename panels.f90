@@ -39,6 +39,7 @@ MODULE panels
     character(NAME_MAX_LEN)         :: tiaName
     
     integer(2)                      :: textIndex
+    integer(1)                      :: filter
 
     type AvaPanel
          integer(2)                 :: x, y, sleepX, sleepY, actX, actY
@@ -258,13 +259,14 @@ MODULE panels
 
     end subroutine
 
-    subroutine passThings(m, p)
-        logical    :: p
-        integer(1) :: m
+    subroutine passThings(m, p, f)
+        logical    :: p, w
+        integer(1) :: m, f
         if (printRoutineNames) call writeOutDebug("passThings")
 
         mapTyp = m
         paused = p
+        filter = f
 
     end subroutine
 

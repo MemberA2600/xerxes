@@ -90,7 +90,6 @@ MODULE GameMap
                                                   defFilter  = NO_FILTER      
          character(NAME_MAX_LEN)               :: name, musicPlaying, defaultMusic = ""
          integer(4)                            :: width, height
-         logical                               :: wind = .FALSE.
             
     end type
 
@@ -103,7 +102,6 @@ MODULE GameMap
 
     integer(1)                                 :: mapTypeOld, weatherOld, mapTypePrev
     integer(4)                                 :: widthOld, heightOld
-    logical                                    :: windOld
     character(NAME_MAX_LEN)                    :: defaultFloorOld, defaultFloor, &
                                                   playerOnMapName = "" 
     type backUpData
@@ -244,18 +242,18 @@ MODULE GameMap
         select case(obj%objType)
         case(TYPE_FLOOR)
             if (layerNum == LAYER_BACKGROUND) then
-                call createSpriteObjBackGround(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
+                call createSpriteObjBackGround(n, obj%getEditorSprite(.TRUE., ""), &
                                                currentMap%defFilter, obj%name)
             else
-                call createSpriteObjPlayGround(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
+                call createSpriteObjPlayGround(n, obj%getEditorSprite(.TRUE., ""), &
                                                x, y, currentMap%defFilter, obj%unique, obj%name)
             end if    
         case default
             if (getFly(obj) == 0) then
-                call createSpriteObjPlayGround(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), &
+                call createSpriteObjPlayGround(n, obj%getEditorSprite(.TRUE., ""), &
                                                x, y, currentMap%defFilter, obj%unique, obj%name)
             else
-                call createSpriteObjSky(n, obj%getEditorSprite(currentMap%wind, .TRUE., ""), x, y, &
+                call createSpriteObjSky(n, obj%getEditorSprite(.TRUE., ""), x, y, &
                                               currentMap%defFilter, getFly(placeObj), obj%unique, obj%name)
 
             end if
@@ -420,7 +418,7 @@ MODULE GameMap
        logical                 :: load
 
        integer(1)              :: success
-       INTEGER                 :: ITYPE, selectedFloor, selectedWeather, windVal, musicVal
+       INTEGER                 :: ITYPE, selectedFloor, selectedWeather, musicVal
        TYPE(WIN_MESSAGE)       :: MESSAGE
        integer(1)              :: num 
        integer(2)              :: ind 
@@ -460,7 +458,6 @@ MODULE GameMap
            currentMap%defWeather = WEATHER_DAY_NORM
            currentMap%width      = wOfScreenBuffer
            currentMap%height     = hOfScreenBuffer
-           currentMap%wind       = .FALSE.           
            defaultFloor          = "Grass"
            currentMap%name       = map_default 
    
@@ -478,7 +475,6 @@ MODULE GameMap
        weatherOld      = currentMap%defWeather  
        widthOld        = currentMap%width
        heightOld       = currentMap%height 
-       windOld         = currentMap%wind 
        defaultFloorOld = defaultFloor 
 
        CALL WDialogPutString(ID_MAP_BASICSETTINGS_NAME_LABEL, getWordInCurrentLang("mapName")) 
@@ -490,7 +486,6 @@ MODULE GameMap
 
        CALL WDialogPutString(ID_MAP_BASICSETTINGS_WSIZE_L, getWordInCurrentLang("width")) 
        CALL WDialogPutString(ID_MAP_BASICSETTINGS_HSIZE_L, getWordInCurrentLang("height")) 
-       CALL WDialogPutString(IDF_MAP_WIND, getWordInCurrentLang("wind")) 
 
        CALL WDialogPutString(ID_MAP_BASICSETTINGS_FLOOR_L,   getWordInCurrentLang("defaultFloorType")) 
        CALL WDialogPutString(ID_MAP_BASICSETTINGS_WEATHER_L, getWordInCurrentLang("defaultWeather")) 
@@ -514,12 +509,6 @@ MODULE GameMap
        case(MAP_WATCHING) 
             call WDialogPutRadioButton(IDF_MAP_TYPE_RADIO3)
        end select  
-
-       if (windOld) then  
-           call WDialogPutCheckBox(IDF_MAP_WIND, 1)
-       else
-           call WDialogPutCheckBox(IDF_MAP_WIND, 0)
-       end if 
 
        CALL WDialogPutString( ID_MAP_BASICSETTINGS_NAME, currentMap%name  )        
        CALL WDialogPutInteger(IDF_MAP_WSIZE            , currentMap%width   / wOfScreenBuffer)        
@@ -583,30 +572,17 @@ MODULE GameMap
     
            currentMap%defWeather = selectedWeather    
     
-           call WDialogGetCheckBox(IDF_MAP_WIND, windVal)
            CALL wDialogGetString(ID_MAP_BASICSETTINGS_NAME, currentMap%name) 
-
-           if (windVal == 1) then
-               currentMap%wind = .TRUE.
-           else
-               currentMap%wind = .FALSE.
-           end if   
 
            if ((defaultFloorOld /= baseFloorList(selectedFloor)) .OR. (load)) then 
                if (load .EQV. .FALSE.) call layerBlocks(LAYER_BACKGROUND)%pozList(1)%killMe(.FALSE.) 
                call setUnit(baseFloorList(selectedFloor), 1, 1, LAYER_BACKGROUND, "", NORMAL_ADD)
            end if 
 
-           if (selectedWeather /= weatherOld .OR. (currentMap%wind .NEQV. windOld)) then
+           if (selectedWeather /= weatherOld) then
                call setDefaultFilter(selectedWeather) 
 
-               call setWeather(selectedWeather, currentMap%wind)
-
-               if (currentMap%wind .NEQV. windOld) then 
-                   do indP = 1, layerBlocks(LAYER_PLAYGROUND)%nextIndexP, 1  
-                      call layerBlocks(LAYER_PLAYGROUND)%pozList(indP)%changeSpriteEditor(currentMap%wind) 
-                   end do 
-               end if
+               call setWeather(selectedWeather)
            end if  
 
            if (currentMap%width /= widthOld .OR. currentMap%height /= heightOld .OR. (load)) then
@@ -690,7 +666,7 @@ MODULE GameMap
             call runTriggers(.FALSE.)
             call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
 
-            call passThings(currentMap%typ, paused)
+            call passThings(currentMap%typ, paused, currentMap%defFilter )
 
             select case(currentMap%typ) 
             case(MAP_WALKING) 
@@ -809,7 +785,7 @@ MODULE GameMap
             if (waitClock%getClockTimeAsSec() > 0) return
             paused = .FALSE.
             
-            call passThings(currentMap%typ, paused)
+            call passThings(currentMap%typ, paused, currentMap%defFilter )
         end if
 
         if (waitingTriggerGRPNum == 0) then
@@ -1341,8 +1317,6 @@ MODULE GameMap
     
             if (stringHas(n, "Stand")) then
                 currentSpriteBaseName = "stand"
-            else if (stringHas(n, "Wind")) then
-                currentSpriteBaseName = "wind"
             else
                 currentSpriteBaseName = "walk"
             end if
@@ -1352,11 +1326,7 @@ MODULE GameMap
                 spriteBaseName = "walk"
             else
                 dir = prevDir
-                if (currentMap%wind) then
-                    spriteBaseName = "wind"
-                else
-                    spriteBaseName = "stand"
-                end if
+                spriteBaseName = "stand"
             end if
     
             if (spriteBaseName /= currentSpriteBaseName .or. dir /= prevDir) then
@@ -1390,8 +1360,6 @@ MODULE GameMap
 
         if      (stringHas(n, "Stand")) then 
                  currentSpriteBaseName = "stand" 
-        else if (stringHas(n, "Wind") ) then 
-                 currentSpriteBaseName = "wind" 
         else                               
                  currentSpriteBaseName = "walk" 
         end if
@@ -1422,22 +1390,14 @@ MODULE GameMap
                 playerOnMap%xw = lastXW    
                 playerOnMap%yh = lastYH    
     
-                if (currentMap%wind) then
-                    spriteBaseName = "wind"
-                else
-                    spriteBaseName = "stand"    
-                end if
+                spriteBaseName = "stand"    
             else
                 spriteBaseName = "walk"  
                 if (allocated(playerSteps)) call shiftPlayerPozArray()
   
             end if
         else
-            if (currentMap%wind) then
-                spriteBaseName = "wind"
-            else
-                spriteBaseName = "stand"    
-            end if
+            spriteBaseName = "stand"    
             dir = lastDir   
         end if
 
@@ -1501,11 +1461,10 @@ MODULE GameMap
                  if (layerBlocks(b)%pozList(ind)%typFlag /= TYPE_PLAYER_MAP    .AND. &
                      layerBlocks(b)%pozList(ind)%typFlag /= TYPE_FOLLOWER_MAP) cycle
 
-                 if (stringHas(layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%imageF%name, "Stand") .OR. &
-                     stringHas(layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%imageF%name, "Wind")) then
+                 if (stringHas(layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%imageF%name, "Stand")) then
                      if (layerBlocks(b)%pozList(ind)%idleCounter%timerEnded()) then 
                          call layerBlocks(b)%pozList(ind)%idleCounter%timerRestart()   
-                         if (randInt(0, 255) > 248) call layerBlocks(b)%pozList(ind)%changeSpriteEditor(currentMap%wind)
+                         if (randInt(0, 255) > 248) call layerBlocks(b)%pozList(ind)%changeSpriteEditor()
                      end if
                  end if
               end if  
@@ -1703,7 +1662,8 @@ MODULE GameMap
 
     subroutine UnitChooser()
        TYPE(WIN_MESSAGE)       :: MESSAGE
-       integer                 :: windVal 
+       integer                 :: noWeather 
+
        if (printRoutineNames) call writeOutDebug("UnitChooser")
 
        canKill           = .FALSE.
@@ -1754,10 +1714,10 @@ MODULE GameMap
                      call WMessageEnable(MouseButDown, Disabled)
                      call WMessageEnable(MouseButUp,   Disabled)
 
-                     call WDialogGetCheckBox(IDF_NO_WEATHER_BOX, windVal)
-                     if (windVal == 1) then   
+                     call WDialogGetCheckBox(IDF_NO_WEATHER_BOX, noWeather)
+                     if (noWeather == 1) then   
                          !weatherOld      = currentMap%defWeather  
-                         call setWeather(WEATHER_DAY_NORM, .FALSE.)
+                         call setWeather(WEATHER_DAY_NORM)
                          placeFilter = NO_FILTER
                      else
                          placeFilter = currentMap%defFilter
@@ -1768,7 +1728,7 @@ MODULE GameMap
 
                      call doThePlacer()
 
-                     if (windVal == 1) call setWeather(currentMap%defWeather, currentMap%wind)
+                     if (noWeather == 1) call setWeather(currentMap%defWeather)
 
                      call WMessageEnable(MouseButDown, ENABLED)
                      call WMessageEnable(MouseButUp,   ENABLED)
@@ -2337,7 +2297,7 @@ MODULE GameMap
                        call WDialogFieldState(ID_FloorSelect, ENABLED) 
     
                        call getGameObjByName(obj, selectedUnitName) 
-                       spriteName =  obj%getEditorSprite(currentMap%wind, .TRUE., "") 
+                       spriteName =  obj%getEditorSprite(.TRUE., "") 
                        call getImageFileByName(img, spriteName) 
     
                        placeImg     => img 
@@ -2424,9 +2384,8 @@ MODULE GameMap
       ! 4 BYTE : Width
       ! 4 BYTE : Height  
       ! 1 BYTE : Map Type
-      ! 1 BYTE : Wind    
 
-      siz = siz + 4 + 4 + 1 + 1  
+      siz = siz + 4 + 4 + 1  
       ! 1 BYTE : Basic Floor Name Len
       ! X BYTES: Basic Floor Name  
       ! 1 BYTE : Weather
@@ -2525,13 +2484,6 @@ MODULE GameMap
   
       fullD(ind)    = currentMap%typ 
       ind = ind + 1       
-
-      if (currentMap%wind) then          
-          fullD(ind)    = 1 
-      else
-          fullD(ind)    = 0
-      end if
-      ind = ind + 1  
 
       call putName(fullD, ind, trim(defaultFloor))
 
@@ -2933,9 +2885,6 @@ MODULE GameMap
         currentMap%typ = d(offset)
         offset = offset + 1
 
-        currentMap%wind = (btest(d(offset) ,0))
-        offset = offset + 1
-
         call getName(d, offset, nameLen, defaultFloor)
         if (dbg) call displayDebug(defaultFloor   )
 
@@ -2945,7 +2894,7 @@ MODULE GameMap
         call setDefaultFilter(currentMap%defWeather)
 
         offset = offset + 1
-        call setWeather(currentMap%defWeather, currentMap%wind)
+        call setWeather(currentMap%defWeather)
 
         if (dbg) call displayDebug("**Weather Done**")
 
@@ -3016,7 +2965,7 @@ MODULE GameMap
 !       call attackClock%startClock("Attack", 0, 0, 0, .TRUE., 0, 0, 0)
 
         call compile(.FALSE., currentMap%typ)
-        call passThings(currentMap%typ, paused)
+        call passThings(currentMap%typ, paused, currentMap%defFilter )
 
         if (dbg) call displayDebug("Done.")
         r = .TRUE.
