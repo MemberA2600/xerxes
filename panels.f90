@@ -46,8 +46,9 @@ MODULE panels
     type Avatar
         type(imageFile)             :: img, bg
         integer(1)                  :: ind, mode = 0
-        type(counterTimer)          :: timer
+        type(counterTimer)          :: timer, forceBlink
         character(NAME_MAX_LEN)     :: nextOne
+
     end type
 
     type AvaPanel
@@ -79,9 +80,12 @@ MODULE panels
 
             select case(this%ava%mode)
             case (AVA_BLINKING)
-                 if ((randInt(0, 255) > 249) .OR. this%ava%ind > 1) this%ava%ind = this%ava%ind + 1
+                 if ((randInt(0, 255) > 253) .OR. this%ava%ind > 1 .OR. (this%ava%forceBlink%timerEnded())) then
+                     if (this%ava%ind == 1) call this%ava%forceBlink%timerRestart()
+                     this%ava%ind = this%ava%ind + 1
+                 end if   
             case (AVA_SPEAKING)
-                 !this%ava%ind = randInt(1, this%ava%img%img%numOfFrames)
+                 ! Nothing
             case default
                  this%ava%ind = this%ava%ind + 1
 
@@ -123,8 +127,8 @@ MODULE panels
 
     end subroutine
 
-    subroutine setAva(num, name, picName, mode, bgName, nextOne)
-        integer(1)              :: num, mode
+    subroutine setAva(num, name, picName, bgName, nextOne)
+        integer(1)              :: num
         character(*)            :: name, picName, bgName, nextOne
         character(NAME_MAX_LEN) :: n  
         if (printRoutineNames) call writeOutDebug("setAva")
@@ -139,9 +143,22 @@ MODULE panels
             avaPanels(num)%name = n
         end if
    
-        call setAvaImg(num, mode, picName)
+        call setAvaImg(num, getMode(picName), picName)
         avaPanels(num)%ava%nextOne = nextOne
     end subroutine
+
+    function getMode(n) result(r)
+        character(*)            :: n        
+        integer(1)              :: r
+
+        r = AVA_NORMAL
+
+        if (stringHas(n, "Speak")) r = AVA_SPEAKING
+        if (stringHas(n, "Blink")) r = AVA_BLINKING
+
+        !call writeOutData(trim(n), r)
+
+    end function
 
     subroutine setAvaImg(num, mode, picName)
         integer(1)              :: mode, num
@@ -155,6 +172,9 @@ MODULE panels
         else
             call avaPanels(num)%ava%timer%timerStart(PERFECT_WAIT)
         end if
+
+        if (mode == AVA_BLINKING) &
+        call avaPanels(num)%ava%forceBlink%timerStart(PERFECT_WAIT * 750)
 
         avaPanels(num)%ava%img%name     = "Ava" // picName 
         avaPanels(num)%ava%img%nameLen  = len_trim(avaPanels(num)%ava%img%name)
@@ -182,9 +202,14 @@ MODULE panels
         do num = 1, 3, 1 
            if (avaPanels(num)%ava%mode == AVA_SPEAKING) then
                if (mode) then   
-                   avaPanels(num)%ava%ind = randInt(1, avaPanels(num)%ava%img%img%numOfFrames)
+                   if (avaPanels(num)%ava%ind == 1) then
+                       avaPanels(num)%ava%ind = randInt(2, avaPanels(num)%ava%img%img%numOfFrames)
+                   else
+                       avaPanels(num)%ava%ind = 1
+                   end if  
                else
-                   call setAvaImg(num, AVA_BLINKING, avaPanels(num)%ava%nextOne)
+                   if (avaPanels(num)%ava%nextOne /= "") & 
+                   call setAvaImg(num, getMode(avaPanels(num)%ava%nextOne), avaPanels(num)%ava%nextOne)
                end if
             end if
         end do

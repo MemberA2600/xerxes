@@ -14,7 +14,7 @@
   disableArea(test2)!
 
   name(test3),
-  ava(1, Xerxes, XXHealerSpeak, 3, Forest1, XXHealerBlink),
+  ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink),
 # ava(3, Chiaki, ChiakiNorm, 2, Forest), #	
   text(Testing this magic,
        Tesztelem a varázslatot,
