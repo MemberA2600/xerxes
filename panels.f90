@@ -21,10 +21,10 @@ MODULE panels
     logical, parameter              :: printRoutineNames = .FALSE.
     
     type(imageFile)                 :: panelAva, panelTop, panelBottom, panelText, &
-                                       fontNames, fontSpeech
+                                       fontNames, fontSpeech, weatherPic
 
     logical                         :: bigTextActive = .FALSE., paused = .FALSE., pressedJoy2 = .FALSE.
-    integer(1)                      :: mapTyp = MAP_WALKING
+    integer(1)                      :: mapTyp = MAP_WALKING, weatherSpriteIndex = 1
 
     integer(2)                      :: bigTextX, bigTextY, bigTextYP, startInd
     integer(2), parameter           :: bigtextFontRelativeYStartPoint = 40, &
@@ -33,7 +33,7 @@ MODULE panels
                                        avaTextDestFromBottom          = 29   
 
     character(:), allocatable       :: bigTextBuffer
-    type(counterTimer)              :: bigTextTimer
+    type(counterTimer)              :: bigTextTimer, weatherTimer
 
     integer(1), parameter           :: speechFontW = 9, speechFontH = 17, nameFontW = 9, nameFontH = 17, &
                                        avaStartXY = 29 
@@ -41,7 +41,7 @@ MODULE panels
     character(NAME_MAX_LEN)         :: tiaName
     
     integer(2)                      :: textIndex
-    integer(1)                      :: filter
+    integer(1)                      :: filter, weather, lastW = -1
 
     type Avatar
         type(imageFile)             :: img, bg
@@ -103,6 +103,17 @@ MODULE panels
 
         call this%ava%img%addToScreenBuffer(this%ava%ind, LAYER_FOREGROUND, &
              this%x + avaStartXY, this%y + avaStartXY, filter)
+
+        if (weather == WEATHER_DAY_RAIN .OR. weather == WEATHER_NIGHT_RAIN) then
+            if (weatherTimer%timerEnded()) then
+                weatherSpriteIndex = weatherSpriteIndex + 1
+                if (weatherSpriteIndex > weatherPic%img%numOfFrames) weatherSpriteIndex = 1
+                call weatherTimer%timerRestart()
+            end if
+
+            call weatherPic%addToScreenBuffer(weatherSpriteIndex, LAYER_FOREGROUND, &
+            this%x + avaStartXY, this%y + avaStartXY, NO_FILTER)
+        end if
 
     end subroutine
 
@@ -400,14 +411,27 @@ MODULE panels
 
     end subroutine
 
-    subroutine passThings(m, p, f)
-        logical    :: p, w
-        integer(1) :: m, f
+    subroutine passThings(m, p, f, w)
+        logical    :: p
+        integer(1) :: m, f, w
         if (printRoutineNames) call writeOutDebug("passThings")
 
-        mapTyp = m
-        paused = p
-        filter = f
+        mapTyp  = m
+        paused  = p
+        filter  = f
+        weather = w 
+
+        if (w /= lastW ) then
+            if (w == WEATHER_DAY_RAIN .OR. w == WEATHER_NIGHT_RAIN) then
+                weatherPic%name     = "AvaWERain"
+                weatherPic%nameLen  = len_trim(weatherPic%name) 
+                weatherPic%fileName = trim(weatherPic%name) // ".xxp" 
+                call weatherPic%loadImage()
+                call weatherTimer%timerStart(PERFECT_WAIT / 3 * getSpeed())
+                weatherSpriteIndex = 1
+            end if
+            lastW = w
+        end if
 
     end subroutine
 

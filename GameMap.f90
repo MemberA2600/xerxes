@@ -672,7 +672,7 @@ MODULE GameMap
             call runTriggers(.FALSE.)
             call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
 
-            call passThings(currentMap%typ, paused, currentMap%defFilter )
+            call passThings(currentMap%typ, paused, currentMap%defFilter, currentMap%defWeather)
 
             select case(currentMap%typ) 
             case(MAP_WALKING) 
@@ -791,7 +791,7 @@ MODULE GameMap
             if (waitClock%getClockTimeAsSec() > 0) return
             paused = .FALSE.
             
-            call passThings(currentMap%typ, paused, currentMap%defFilter )
+            call passThings(currentMap%typ, paused, currentMap%defFilter, currentMap%defWeather)
         end if
 
         if (waitingTriggerGRPNum == 0) then
@@ -2976,7 +2976,7 @@ MODULE GameMap
 !       call attackClock%startClock("Attack", 0, 0, 0, .TRUE., 0, 0, 0)
 
         call compile(.FALSE., currentMap%typ)
-        call passThings(currentMap%typ, paused, currentMap%defFilter )
+        call passThings(currentMap%typ, paused, currentMap%defFilter, currentMap%defWeather)
 
         if (dbg) call displayDebug("Done.")
         r = .TRUE.
