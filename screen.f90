@@ -4,6 +4,7 @@ MODULE screen
     USE colors
     USE WINTERACTER
     USE RESID
+    USE winapis
 
     IMPLICIT NONE
 
@@ -25,6 +26,7 @@ MODULE screen
     CHARACTER(50)                   :: msgString
     INTEGER                         :: onlyBitMap
     LOGICAL                         :: bitmapCreated = .FALSE., dontDelete = .FALSE.
+    integer(4), allocatable         :: scaleX(:), scaleY(:)
 
     CONTAINS 
 
@@ -240,7 +242,7 @@ MODULE screen
     end subroutine
 
     SUBROUTINE initRealScreen(w, h)
-        INTEGER(KIND = 4) :: w, h  
+        INTEGER(KIND = 4) :: w, h, i  
         INTEGER(KIND = 4) :: stat
         if (printRoutineNames) call writeOutDebug("initRealScreen")
 
@@ -259,6 +261,19 @@ MODULE screen
                 screenSize = (/w, h/)
                 !write(msgString, '(I0, " | ", I0)') w, h
                 !call displayDebug(msgString) 
+
+                if (allocated(scaleX)) deallocate(scaleX)
+                if (allocated(scaleY)) deallocate(scaleY)
+                
+                allocate(scaleX(w), scaleY(h))
+                
+                do i = 1, w
+                    scaleX(i) = (i * wOfScreenBuffer - 1) / w + 1
+                end do
+                
+                do i = 1, h
+                    scaleY(i) = (i * hOfScreenBuffer - 1) / h + 1
+                end do
 
                 if (bitmapCreated) then 
                    CALL WBitmapDestroy(onlyBitMap) 
@@ -287,6 +302,7 @@ MODULE screen
         INTEGER(kind=4)  :: layerIndex, lineIndex, pixelIndex, srcLineIndex, srcPixelIndex          
         INTEGER          :: counter 
         character(40)    :: test
+
         if (printRoutineNames) call writeOutDebug("buffer2Real")
 
         all2One = -1       
@@ -314,23 +330,19 @@ MODULE screen
         end do
              
         counter = 0
-        do lineIndex       =  1, screenSize(2), 1 
-          do pixelIndex    =  1, screenSize(1), 1 
-                
-             !if (screenSize(1) <= wOfScreenBuffer) then
-             srcPixelIndex = (pixelIndex * wOfScreenBuffer - 1) / screenSize(1) + 1
-             srcLineIndex  = (lineIndex  * hOfScreenBuffer - 1) / screenSize(2) + 1
-             !else
-    
-             !end if
 
-             counter             = counter + 1 
-             if (all2One(srcPixelIndex, srcLineIndex) == -1) &
-                 all2One(srcPixelIndex, srcLineIndex) = getColorValue(1)   
-
-             screenData(counter) = all2One  (srcPixelIndex, srcLineIndex)
-                 
-          end do                       
+        do lineIndex = 1, screenSize(2)
+        
+            srcLineIndex = scaleY(lineIndex)
+        
+            do pixelIndex = 1, screenSize(1)
+        
+                counter = counter + 1
+        
+                screenData(counter) = &
+                    all2One(scaleX(pixelIndex), srcLineIndex)
+        
+            end do
         end do
 
         CALL WBitmapclear(onlyBitMap)           

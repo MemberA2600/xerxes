@@ -1186,7 +1186,7 @@ MODULE ImageFactory
                 !write(test, "(I0, '|', I0, '|', I0)") this%img%numOfFrames, this%img%width, this%img%height
                 !call displayDebug("Dimensions: " // trim(test))
 
-                write(test, "(I0)") stat
+                write(test, "(I0)") stat                
                 call displayDebug("Failed to allocate imageFile's frames! (" // trim(test) // ")")
             else   
                 offset = offset + 1

@@ -399,20 +399,26 @@ MODULE GameMap
 !
 
     subroutine initMapTimer()
-        integer(2), dimension(4)        :: window
         real                            :: xMulti, yMulti        
         if (printRoutineNames) call writeOutDebug("initMapTimer")
 
-        window = getWindowDim()
-
-        xMulti = real(standards(7, 1)) / real(window (1))
-        yMulti = real(standards(7, 2)) / real(window (2))
-        
-        waitMulti = (xMulti + yMulti) / 2 * 1.10
-
+        waitMulti = getMulti()
         call timerC%timerStart(PERFECT_WAIT)
 
     end subroutine
+
+    function getMulti() result(r)
+        integer(2), dimension(4)        :: window
+        real                            :: xMulti, yMulti, r      
+        if (printRoutineNames) call writeOutDebug("getMulti")
+
+        window = getWindowDim()
+
+        r = standards(9,1) / Window(1) / 2.5
+        if (r < 1  )  r = 1
+        if (r > 1.75) r = 1.75
+
+    end function 
 
     function openBasicSettingsWindow(load) result(success)
        logical                 :: load
@@ -464,7 +470,7 @@ MODULE GameMap
            autoSpawnerName       = "" 
            spawnPlayerName       = ""
            lastNum               = 1 
-           waitMulti             = 1
+           waitMulti             = getMulti()
        else 
            CALL WDialogPutString(ID_MAP_BASICSETTINGS_Cancel, getWordInCurrentLang("cancel")) 
            defaultFloor          = layerBlocks(LAYER_BACKGROUND)%pozList(1)%name

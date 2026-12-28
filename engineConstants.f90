@@ -32,7 +32,7 @@ MODULE engineConstants
     INTEGER(KIND=1), PARAMETER    :: maxNumberOfScreenSizes = 9
     INTEGER(kind=2)               :: wOfScreenBuffer        = 640, &
                                      hOfScreenBuffer        = 480  
-    INTEGER(KIND = 1), PARAMETER  :: MFPS = 120             ! Maximum frames per second
+    INTEGER(KIND = 1), PARAMETER  :: MFPS = 360             ! Maximum frames per second
     INTEGER(2), PARAMETER         :: MAX_PATH_LEN  = 255, &
                                      NAME_MAX_LEN  = 25   
  

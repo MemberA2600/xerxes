@@ -69,8 +69,9 @@ MODULE panels
     type(AvaPanel), pointer         :: leftAva, middleAva, rightAva 
     contains
 
-    subroutine drawAva(this)
+    subroutine drawAva(this, n)
         class(AvaPanel), intent(inout) :: this
+        integer(1)                     :: n
         if (printRoutineNames) call writeOutDebug("drawAva")
 
         if (this%ava%mode == 0) return
@@ -94,6 +95,11 @@ MODULE panels
             if (this%ava%ind > this%ava%img%img%numOfFrames) this%ava%ind = 1
             
         end if
+
+        call this%ava%bg%addPartToScreenBuffer(1, LAYER_FOREGROUND, &
+             this%x + avaStartXY, this%y + avaStartXY, filter, &
+            (n - 1) * this%ava%img%img%width  + 1, n * this%ava%img%img%width, &
+            1, this%ava%img%img%height)
 
         call this%ava%img%addToScreenBuffer(this%ava%ind, LAYER_FOREGROUND, &
              this%x + avaStartXY, this%y + avaStartXY, filter)
@@ -143,7 +149,13 @@ MODULE panels
             avaPanels(num)%name = n
         end if
    
-        call setAvaImg(num, getMode(picName), picName)
+        call setAvaImg(  num, getMode(picName), picName)
+
+        avaPanels(num)%ava%bg%name     = "AvaBG" // bgName
+        avaPanels(num)%ava%bg%nameLen  = len_trim(avaPanels(num)%ava%bg%name)
+        avaPanels(num)%ava%bg%fileName = trim(avaPanels(num)%ava%bg%name) // ".xxp"
+        call avaPanels(num)%ava%bg%loadImage()        
+
         avaPanels(num)%ava%nextOne = nextOne
     end subroutine
 
@@ -518,7 +530,7 @@ MODULE panels
                                    avaPanels(num)%actY)
             end if
                
-            call avaPanels(num)%drawAva() 
+            call avaPanels(num)%drawAva(num) 
             call panelAva%addToScreenBuffer(1, LAYER_FOREGROUND, &
                  avaPanels(num)%x, avaPanels(num)%y, NO_FILTER)
             call avaPanels(num)%drawName()
