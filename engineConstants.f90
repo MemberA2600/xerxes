@@ -183,6 +183,9 @@ MODULE engineConstants
     character(NAME_MAX_LEN), dimension(16), target :: mapCharacterSpriteList = (/&
     "standN", "standNW", "standW", "standSW", "standS", "standSE", "standE", "standNE", &
     "walkN" , "walkNW" , "walkW" , "walkSW" , "walkS" , "walkSE" , "walkE" , "walkNE" /)
+    character(NAME_MAX_LEN), dimension(8), target :: mapNPCSpriteList = (/&
+    "standN", "standNW", "standW", "standSW", "standS", "standSE", "standE", "standNE"/)
+
     character(NAME_MAX_LEN), dimension(6) , target :: sixColors     = (/ "color1", "color2", "color3", "color4", "color5", "color6"/)
 
     CHARACTER(NAME_MAX_LEN), parameter :: firstMap = "TerrainX"
