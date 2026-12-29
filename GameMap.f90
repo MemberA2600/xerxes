@@ -745,6 +745,7 @@ MODULE GameMap
         character(NAME_MAX_LEN)     :: action
 
         if (printRoutineNames) call writeOutDebug("checkPlayerInAreas")
+        if (allocated(areaList) .EQV. .FALSE.) return
 
         do num = 1, size(areaList), 1
            if (areaList(num)%name /= "") then 
