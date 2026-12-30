@@ -23,10 +23,11 @@ MODULE GameObject
     logical               :: canKill, bullshit
     integer(1)            :: changedPage = 0
 
-    integer(2), parameter :: typeNum = 8, flyTypeNum = 3
+    integer(2), parameter :: typeNum = 10, flyTypeNum = 3
 
     character(NAME_MAX_LEN), dimension(typeNum ), parameter :: typeNames =  &
-                           (/ "floor", "playerMap", "tree", "weather", "floorDecoration", "playerSpawner", "followerMap", "area" /)
+                           (/ "floor", "playerMap", "tree", "weather", "floorDecoration", "playerSpawner", &
+                              "followerMap", "area", "npc1", "npc2" /)
 
     character(NAME_MAX_LEN), dimension(flyTypeNum), parameter :: flyTypeNames =  &
                            (/ "ground", "hovering", "flying" /)
@@ -88,14 +89,18 @@ MODULE GameObject
         case default
             select case(this%objType)
             case(TYPE_AREA)
-                if (current == "") then
+                if (current == "" .OR. current == FIX_SPRITE) then
                     r = this%getSprite(sixColors(1))
                 else
                     r = this%getSprite(current)
                 end if
             case(TYPE_PLAYER_MAP)
 9966            if (init .EQV. .TRUE.) then
-                    r = this%getSprite("stand" // directions(randint(1, 8)))
+                    if (current == FIX_SPRITE) then
+                        r = this%getSprite("standS")
+                    else
+                        r = this%getSprite("stand" // directions(randint(1, 8)))
+                    end if
                 else
                     dir = getDirFromName(current)
 
@@ -110,6 +115,8 @@ MODULE GameObject
                     r = this%getSprite("stand"  // directions(num))                   
                 end if
             case(TYPE_FOLLOWER_MAP)
+                goto 9966
+            case(TYPE_NPC_1)
                 goto 9966
             case default
                 r = this%getSprite("default")
@@ -254,6 +261,8 @@ MODULE GameObject
                 spriteNameListPointers(num)%spriteNameList => mapCharacterSpriteList   
            case(TYPE_AREA) 
                 spriteNameListPointers(num)%spriteNameList => sixColors
+           case(TYPE_NPC_1) 
+                spriteNameListPointers(num)%spriteNameList => mapNPCSpriteList
            case default             
                 spriteNameListPointers(num)%spriteNameList => singleSpriteList 
 
@@ -766,7 +775,9 @@ MODULE GameObject
                case(COLLECT_LEFTOVERS)
                     if (gameObjectList(num)%objtype == TYPE_TREE           .OR. &
                         gameObjectList(num)%objtype == TYPE_PLAYER_SPAWNER .OR. &
-                        gameObjectList(num)%objtype == TYPE_AREA                &
+                        gameObjectList(num)%objtype == TYPE_AREA           .OR. &
+                        gameObjectList(num)%objtype == TYPE_NPC_1          .OR. &
+                        gameObjectList(num)%objtype == TYPE_NPC_2               &
                         ) add = .TRUE.
                end select
            end if 

@@ -203,3 +203,5 @@ add => Hozzáad
 update => Frissít
 areaColor => Zónaszín:
 Xerxes => Xerxész
+npc1 => Alap NPC
+npc2 => Egysprite-os NPC

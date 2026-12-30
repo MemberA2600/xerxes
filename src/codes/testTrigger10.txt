@@ -1,0 +1,19 @@
+#                   #
+#  Testing Trigger  #
+#                   #
+
+ startMap?
+ call(spawnUnits),
+ deactivate!
+
+ elapsedTime(0,0,2)?
+ call(speak),
+ deactivate!
+
+ elapsedTime(0,0,6)?
+ call(weather),
+ deactivate!
+
+ elapsedTime(0,0,14)?
+ call(noMoreRain),
+ deactivate!

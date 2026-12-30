@@ -1298,6 +1298,12 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_AVA
                case("delAva")
                      tempAction%typ = ACTION_TYPE_DELAVA
+               case("night")
+                     tempAction%typ = ACTION_TYPE_NIGHT
+               case("rain")
+                     tempAction%typ = ACTION_TYPE_RAIN
+               case("clearW")
+                     tempAction%typ = ACTION_TYPE_CLEARW
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then

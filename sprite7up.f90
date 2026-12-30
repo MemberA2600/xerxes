@@ -1071,7 +1071,7 @@ MODULE sprite7up
          integer(2)            :: fly
          logical               :: unique
          if (printRoutineNames) call writeOutDebug("createSpriteObj")
-  
+   
          if (bufferNum /= LAYER_FOREGROUND .AND. bufferNum /= LAYER_TRANSITION) then
              if (filter == NO_FILTER) then
                  f = defaultFilter 
@@ -1290,6 +1290,7 @@ MODULE sprite7up
                      layerBlocks(bufferNum)%pozList(layerBlocks(bufferNum)%nextIndexP)%objectD, gameObjName)   
              end if
          end if   
+
     end subroutine
 
     subroutine dropAllUnits()
@@ -1434,6 +1435,7 @@ MODULE sprite7up
          type(spritePoz)              :: tempPoz   
          if (printRoutineNames) call writeOutDebug("reorderPoz")
 
+         if (layerDimensions(n,1) == BLOCKMAP_1) return
          nCopy = n
 
          allocate(temp(layerBlocks(n)%nextIndexP), stat = rc)

@@ -126,9 +126,9 @@ MODULE GameMap
     
     type(clock), dimension(:), allocatable :: customClocks
 
-    logical    :: waiting = .FALSE.
-    integer(8) :: waitingTriggerGRPNum = 0, waitingActionListNum = 0, waitingAction = 0
-
+    logical                 :: waiting = .FALSE.
+    integer(8)              :: waitingTriggerGRPNum = 0, waitingActionListNum = 0, waitingAction = 0
+    character(NAME_MAX_LEN) :: waitingAreaAction = ""
 
     contains
 !
@@ -672,13 +672,15 @@ MODULE GameMap
             call runTriggers(.FALSE.)
             call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
 
-            call passThings(currentMap%typ, paused, currentMap%defFilter, currentMap%defWeather)
+            call passer()
 
             select case(currentMap%typ) 
             case(MAP_WALKING) 
-                call elapsedTimeClock%runClock()
+                if (waiting) call waitClock%runClock()
 
                 if (paused .EQV. .FALSE.) then
+                    call elapsedTimeClock%runClock()
+
                     call standIdleChange()
                     do while (movementIdle%timerEnded())
                         call movePlayerWalking()
@@ -696,8 +698,6 @@ MODULE GameMap
                            call customClocks(num)%runClock() 
                         end do
                     end if
-                else
-                    call waitClock%runClock()
                 end if
 
                 if (lockCameraToPlayer .EQV. .TRUE.) then
@@ -746,6 +746,8 @@ MODULE GameMap
 
         if (printRoutineNames) call writeOutDebug("checkPlayerInAreas")
         if (allocated(areaList) .EQV. .FALSE.) return
+        if (waiting) return
+        if (checkBigTextBuffer()) return
 
         do num = 1, size(areaList), 1
            if (areaList(num)%name /= "") then 
@@ -759,9 +761,16 @@ MODULE GameMap
                           areaList(num)%playerInside = layerBlocks(b)%pozList(num2)%checkCollision(playerOnMap, .TRUE.)
                           if (areaList(num)%playerInside) then 
                               if (areaList(num)%action /= "") then
-                                  action = areaList(num)%action  
+
                                   call runAreaThings(layerBlocks(b)%pozList(num2)%name)
+                                  call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)
+
+                                  action = areaList(num)%action  
+                                  waitingAreaAction = action
                                   call runAction(action)
+                                  if (.not. waiting) waitingAreaAction = ""
+
+                                  return  
                               end if  
                               exit
                           end if
@@ -792,10 +801,18 @@ MODULE GameMap
             if (waitClock%getClockTimeAsSec() > 0) return
             paused = .FALSE.
             
-            call passThings(currentMap%typ, paused, currentMap%defFilter, currentMap%defWeather)
+            call passer()
         end if
 
         if (waitingTriggerGRPNum == 0) then
+            if (waitingAreaAction /= "") then
+                call runAction(waitingAreaAction)
+            
+                if (.not. waiting) waitingAreaAction = ""
+            
+                return
+            end if
+
             startIndex2 = 1
         else    
             startIndex2 = waitingTriggerGRPNum 
@@ -990,6 +1007,18 @@ MODULE GameMap
         end select
     end function
 
+    subroutine passer()
+        if (printRoutineNames) call writeOutDebug("passer")
+
+        call elapsedTimeClock%pauseClock(paused)
+
+        call passThings(currentMap%typ, paused, &
+                        currentMap%defFilter, currentMap%defWeather)
+
+
+    end subroutine
+
+
     subroutine runAction(actionName) 
         character(*)              :: actionName
         integer(8)                :: ind, ind2, startInd, t
@@ -1016,6 +1045,29 @@ MODULE GameMap
 
            do ind2 = startInd, size(actions(ind)%actionList), 1  
               select case(actions(ind)%actionList(ind2)%typ)
+              case(ACTION_TYPE_NIGHT)
+                  paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
+            
+                  currentMap%defWeather = ibclr(currentMap%defWeather - 1, 0) + paramI1 + 1
+            
+                  call setWeather(currentMap%defWeather)
+                  call setDefaultFilter(currentMap%defWeather)
+                  call passer()              
+
+              case(ACTION_TYPE_RAIN)
+                  currentMap%defWeather = ibset(currentMap%defWeather - 1, 1) + 1
+ 
+                  call setWeather(currentMap%defWeather)
+                  call setDefaultFilter(currentMap%defWeather)
+                  call passer()              
+
+              case(ACTION_TYPE_CLEARW)
+                  currentMap%defWeather = ibclr(currentMap%defWeather - 1, 1) + 1
+            
+                  call setWeather(currentMap%defWeather)
+                  call setDefaultFilter(currentMap%defWeather)
+                  call passer()              
+
               case(ACTION_TYPE_PAUSE)
                    paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
                    paused  = (paramI1 == 1) 
@@ -1041,6 +1093,8 @@ MODULE GameMap
 
                    waitingAction = ind2 + 1
                    waiting       = .TRUE.
+                   call passer()
+
                    return
 
               case(ACTION_TYPE_AVA)
@@ -1231,13 +1285,16 @@ MODULE GameMap
                            waitingAction = ind2 + 1
                            waiting       = .TRUE. 
                            call waitClock%startClock("Waiting", paramI1, paramI2, paramI3, .TRUE., 0, 0, 0)
+
                            return 
                        end if 
                    end if 
+
               end select
            end do 
         
            if (waiting .EQV. .FALSE.) waitingAction = 0
+           call passer()
 
            return 
         end do
@@ -1471,6 +1528,7 @@ MODULE GameMap
            associated(layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%imageF) .EQV. .FALSE.) cycle
 
                  if (layerBlocks(b)%pozList(ind)%typFlag /= TYPE_PLAYER_MAP    .AND. &
+                     layerBlocks(b)%pozList(ind)%typFlag /= TYPE_NPC_1         .AND. &
                      layerBlocks(b)%pozList(ind)%typFlag /= TYPE_FOLLOWER_MAP) cycle
 
                  if (stringHas(layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%imageF%name, "Stand")) then
@@ -1560,6 +1618,8 @@ MODULE GameMap
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_P_SPAWNER) 
                                  case(TYPE_AREA)   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_AREA) 
+                                 case(TYPE_NPC_1)   
+                                 case(TYPE_NPC_2)   
                                  case default   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_NAME_ONLY)  
                                  end select   
@@ -2309,7 +2369,7 @@ MODULE GameMap
                        call WDialogFieldState(ID_FloorSelect, ENABLED) 
     
                        call getGameObjByName(obj, selectedUnitName) 
-                       spriteName =  obj%getEditorSprite(.TRUE., "") 
+                       spriteName =  obj%getEditorSprite(.TRUE., FIX_SPRITE) 
                        call getImageFileByName(img, spriteName) 
     
                        placeImg     => img 
@@ -2977,7 +3037,7 @@ MODULE GameMap
 !       call attackClock%startClock("Attack", 0, 0, 0, .TRUE., 0, 0, 0)
 
         call compile(.FALSE., currentMap%typ)
-        call passThings(currentMap%typ, paused, currentMap%defFilter, currentMap%defWeather)
+        call passer()
 
         if (dbg) call displayDebug("Done.")
         r = .TRUE.

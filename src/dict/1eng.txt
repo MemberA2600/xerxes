@@ -203,3 +203,5 @@ add => Add
 update => Update
 areaColor => Area Color:
 Xerxes => Xerxes
+npc1 => Normal NPC
+npc2 => One-Sprite NPC

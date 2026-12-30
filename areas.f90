@@ -327,7 +327,7 @@ MODULE Areas
        areaList(upNum)%name         = areaName
        areaList(upNum)%action       = action
        areaList(upNum)%delete       = delete
-       areaList(num)%playerInside   = .FALSE.
+       areaList(upNum)%playerInside = .FALSE.
 
        if (delete) then  
            areaList(upNum)%coolDown     = 0

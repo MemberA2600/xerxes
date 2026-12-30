@@ -1,0 +1,49 @@
+#                 #
+#  Testing Action #
+#                 #
+  name(spawnUnits),
+  spawnPlayer(XerxesHealerMap,PlayerSpawner001),
+  addFollower(ChiakiNormMapF)! 
+ 
+  name(speak),
+  ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink),
+  ava(3, Chiaki, ChiakiNormBlink, Forest, ChiakiNormBlink), 	
+  text(I really hate this testlevel!|Even AI could design something better!,
+       X,
+       X,
+       2,TextXerxes),
+  ava(1, Xerxes, XXHealerBlink, Forest, XXHealerBlink),
+  ava(3, Chiaki, ChiakiNormSpeak, Forest, ChiakiNormBlink), 
+  text(I'm also fed up with this Dyna Blaster|music! Does not fit this game at all!,
+       X,
+       X,
+       2,TextChiakiNorm)	
+ !
+
+  name(oldMan),
+  ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink), 	
+  text(Look! A poorly drawn old man!|Maybe he gives us some sidequest!,
+       X,
+       X,
+       2,TextXerxes)	
+ !
+
+ name(weather),
+ night(T),
+ wait(0,0,2), 
+ ava(1, Chiaki, ChiakiNormSpeak, Forest, ChiakiNormBlink),
+ text(What a horrible night to have a curse!,
+      X,
+      X,
+      2,TextChiakiNorm),
+ wait(0,0,2), 
+ rain,
+ ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink), 	
+ text(Now it's raining...|Our creator really hates us...,
+      X,
+      X,
+      2,TextXerxes)!
+
+ name(noMoreRain),
+ night(F),
+ clearW!

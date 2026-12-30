@@ -19,3 +19,11 @@
        X,
        2,TextChiakiNorm)	
  !
+
+  name(oldMan),
+  ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink), 	
+  text(Look! A poorly drawn old man!|Maybe he gives us some sidequest!,
+       X,
+       X,
+       2,TextXerxes)	
+ !

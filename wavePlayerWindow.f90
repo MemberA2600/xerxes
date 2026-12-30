@@ -80,6 +80,10 @@ MODULE wavePlayerWindow
         ind = ind + 5
 
         if (IsInpOutDriverOpen() .EQV. .FALSE.) OPL2LPT = .FALSE.
+        call moveValuesToFields(oldSettings) 
+        call moveValuesToFields(newSettings) 
+
+        call sendTheValues()
 
     end subroutine
 

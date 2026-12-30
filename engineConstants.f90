@@ -132,6 +132,8 @@ MODULE engineConstants
                                         TYPE_PLAYER_SPAWNER     = 6   ,& 
                                         TYPE_FOLLOWER_MAP       = 7   ,& 
                                         TYPE_AREA               = 8   ,& 
+                                        TYPE_NPC_1              = 9   ,& 
+                                        TYPE_NPC_2              = 10  ,& 
 
                                         TYPE_COMMON_UNIT      = -128  ,&
                                         TYPE_BOOL             = -128  ,&
@@ -178,7 +180,7 @@ MODULE engineConstants
                                           area_default    = "Arrogant Area            ", &  
                                           EMPTY_NAME      = "                         "
        
-     
+    character(3), parameter                        :: FIX_SPRITE = "FIX" 
     character(NAME_MAX_LEN), dimension(1) , target :: singleSpriteList       = (/ "default" /)
     character(NAME_MAX_LEN), dimension(16), target :: mapCharacterSpriteList = (/&
     "standN", "standNW", "standW", "standSW", "standS", "standSE", "standE", "standNE", &
@@ -219,6 +221,10 @@ MODULE engineConstants
                               ACTION_TYPE_TEXT        = 11 ,&
                               ACTION_TYPE_AVA         = 12 ,&
                               ACTION_TYPE_DELAVA      = 13 ,&
+                              ACTION_TYPE_NIGHT       = 14 ,&
+                              ACTION_TYPE_RAIN        = 15 ,&
+                              ACTION_TYPE_CLEARW      = 16 ,&
+
                               ACTION_TYPE_DEBUG       = -128     
 
     character(1), parameter :: commentChar = "#", closeTriggerChar = "?", closeActionChar = "!", delimiterNormChar = ",", &

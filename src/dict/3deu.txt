@@ -203,3 +203,5 @@ add => Hinzufügen
 update => Aktualizieren
 areaColor => Gebietsfarbe:
 Xerxes => Xerxes
+npc1 => Standard-NPC
+npc2 => Einzel-Sprite-NPC
