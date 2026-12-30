@@ -1589,6 +1589,8 @@ MODULE GameMap
                  if (stringHas(layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%imageF%name, "Stand")) then
                      if (layerBlocks(b)%pozList(ind)%idleCounter%timerEnded()) then 
                          call layerBlocks(b)%pozList(ind)%idleCounter%timerRestart()   
+                         if (layerBlocks(b)%spriteList(layerBlocks(b)%pozList(ind)%ind)%flashing) cycle
+
                          if (randInt(0, 255) > 248) call layerBlocks(b)%pozList(ind)%changeSpriteEditor()
                      end if
                  end if

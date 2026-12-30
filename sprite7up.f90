@@ -36,7 +36,7 @@ MODULE sprite7up
          type(imageFile), pointer :: imageF => null()      
          integer(1)               :: filter, bufferNum, tempFilter, tempFilterCountDown  
          integer(4)               :: ind
-         logical                  :: active, unique
+         logical                  :: active, unique, flashing
          type(counterTimer)       :: timer, tempFilterTimer
 
          contains 
@@ -91,6 +91,7 @@ MODULE sprite7up
                 (/ 0, 1, 2, 2, 1 , 0/)                            
 
     integer(1)                                  :: defaultFilter = NO_FILTER
+    integer(1), parameter                       :: FILTER_WAIT = 45
 
     contains
 
@@ -549,7 +550,7 @@ MODULE sprite7up
         
         if (this%tempFilter == -1 .OR. this%tempFilter /= f) then
             this%tempFilter = f
-            this%tempFilterCountDown = t
+            this%tempFilterCountDown = t + FILTER_WAIT
             call this%tempFilterTimer%timerStart(PERFECT_WAIT * 10)
         end if
 
@@ -558,12 +559,13 @@ MODULE sprite7up
     subroutine drawDrawDraw(this, x, y, fly, typ)
         class(SpriteObj)        :: this
         integer(4)              :: x, y
-        integer(2)              :: fly, typ, b
+        integer(2)              :: fly, typ, b, c
         integer(1)              :: filter    
         if (printRoutineNames) call writeOutDebug("drawDrawDraw")
 
         filter = this%filter
-        
+        this%flashing = .FALSE.
+
         b = this%bufferNum
         if (typ == TYPE_FLOOR .OR. typ == TYPE_FLOOR_DECORATION) b = LAYER_BACKGROUND
 
@@ -571,9 +573,14 @@ MODULE sprite7up
             if (this%tempFilterCountDown <= 0) then
                 this%tempFilter = -1
             else
-                filter = this%tempFilter + &
-                    tempFilterValueChangers(this%tempFilterCountDown)
-        
+                c = this%tempFilterCountDown - 10
+
+                if (c > 0 .AND. c <= size(tempFilterValueChangers)) then
+                    filter = this%tempFilter + &
+                    tempFilterValueChangers(c)
+                    this%flashing = .TRUE.
+                end if                       
+ 
                 if (this%tempFilterTimer%timerEnded()) then
                     this%tempFilterCountDown = &
                         this%tempFilterCountDown - 1
