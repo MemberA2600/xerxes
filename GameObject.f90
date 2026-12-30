@@ -94,8 +94,8 @@ MODULE GameObject
                 else
                     r = this%getSprite(current)
                 end if
-            case(TYPE_PLAYER_MAP)
-9966            if (init .EQV. .TRUE.) then
+            case(TYPE_PLAYER_MAP, TYPE_FOLLOWER_MAP, TYPE_NPC_1)
+                if (init .EQV. .TRUE.) then
                     if (current == FIX_SPRITE) then
                         r = this%getSprite("standS")
                     else
@@ -114,10 +114,6 @@ MODULE GameObject
     
                     r = this%getSprite("stand"  // directions(num))                   
                 end if
-            case(TYPE_FOLLOWER_MAP)
-                goto 9966
-            case(TYPE_NPC_1)
-                goto 9966
             case default
                 r = this%getSprite("default")
             end select

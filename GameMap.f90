@@ -734,10 +734,65 @@ MODULE GameMap
                 end if
 
                 call checkPlayerInAreas(LAYER_PLAYGROUND)
-
+                call checkForClosestUnitToInteractWith(LAYER_PLAYGROUND)
             end select
         end if
     end subroutine
+    
+    subroutine checkForClosestUnitToInteractWith(b)
+        integer(1)               :: b
+        integer(4)               :: closestDist, tempDist
+        integer(1), parameter    :: maxDist = 40
+        integer(8)               :: ind
+        integer(4)               :: x1, x2, y1, y2
+        type(SpritePoz), pointer :: that, closest
+
+        if (printRoutineNames) call writeOutDebug("checkForClosestUnitToInteractWith")
+        if (waiting) return
+        if (checkBigTextBuffer()) return
+
+        closestDist = int(maxDist, 4)**2 + 1
+        nullify(closest)
+
+        do ind = 1, layerBlocks(b)%nextIndexP, 1
+           that => layerBlocks(b)%pozList(ind) 
+ 
+           if (that%dontCountMe) cycle    
+           if (that%hitBoxW <= 0 .OR. that%hitBoxH <= 0) cycle
+
+
+           if ((associated(layerblocks(b)%spriteList(that%ind)%imageF) .EQV. .FALSE.) .OR. &
+                          (layerblocks(b)%spriteList(that%ind)%active  .EQV. .FALSE.)) cycle
+
+           if ((that%x < getOffsetX() .OR. that%x > getOffsetX() + wOfScreenBuffer)  .AND. &   
+               (that%y < getOffsetY() .OR. that%y > getOffsetY() + hOfScreenBuffer)) cycle 
+           
+           if (that%typFlag /= TYPE_NPC_1 .AND. that%typFlag /= TYPE_NPC_2) cycle 
+            
+           call calculateHBXY(playerOnMap, x1, y1, layerblocks(b)%spriteList(playerOnMap%ind)%w, &
+                                                   layerblocks(b)%spriteList(playerOnMap%ind)%h)
+
+           call calculateHBXY(that , x2, y2, layerblocks(b)%spriteList(that%ind)%w, &
+                                             layerblocks(b)%spriteList(that%ind)%h)
+
+           tempDist = (x2 - x1)**2 + (y2 - y1)**2
+            
+           if (tempDist < closestDist .AND. tempDist <= int(maxDist, 4)**2) then
+               closest     => that
+               closestDist = tempDist
+           end if
+       end do
+
+       if (associated(closest)) then
+           if (layerblocks(b)%spriteList(closest%ind)%tempFilter          == -1 .AND. & 
+               layerblocks(b)%spriteList(closest%ind)%tempFilterCountDown ==  0       &
+               ) then  
+               call layerblocks(b)%spriteList(closest%ind)%addTempFilter(FILTER_GREEN, 6)
+           end if 
+       end if 
+
+    end subroutine
+
 
     subroutine checkPlayerInAreas(b)
         integer(1)                  :: b

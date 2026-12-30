@@ -27,7 +27,7 @@ MODULE sprite7up
                                      checkCollision, addPointerByNameXY, layerBlocks, checkAllCollisions, &
                                      DROPALLUNITS, reorderPoz, checkForPossibleOverlaps, addPointerByName, &
                                      SETPOINTERBYNAME, changeXY, getSpritePozNamesByType, renameAllByType, &
-                                     removeAllByTypeAndName, changeAllSpritesTo
+                                     removeAllByTypeAndName, changeAllSpritesTo, calculateHBXY
 
     logical, parameter            :: printRoutineNames = .FALSE.                                                  
 
@@ -37,7 +37,7 @@ MODULE sprite7up
          integer(1)               :: filter, bufferNum, tempFilter, tempFilterCountDown  
          integer(4)               :: ind
          logical                  :: active, unique
-         type(counterTimer)       :: timer
+         type(counterTimer)       :: timer, tempFilterTimer
 
          contains 
          procedure                :: drawImage     => drawImage 
@@ -547,9 +547,10 @@ MODULE sprite7up
         integer(1)              :: f, t
         if (printRoutineNames) call writeOutDebug("addTempFilter")
         
-        if (this%tempFilter == -1 .OR. this%tempFilterCountDown <= t) then 
-            this%tempFilter          = f
-            this%tempFilterCountDown = t * FILTER_MULTI
+        if (this%tempFilter == -1 .OR. this%tempFilter /= f) then
+            this%tempFilter = f
+            this%tempFilterCountDown = t
+            call this%tempFilterTimer%timerStart(PERFECT_WAIT * 10)
         end if
 
     end subroutine       
@@ -567,12 +568,20 @@ MODULE sprite7up
         if (typ == TYPE_FLOOR .OR. typ == TYPE_FLOOR_DECORATION) b = LAYER_BACKGROUND
 
         if (this%tempFilter > 0) then
-            if (this%tempFilterCountDown == 0) then
+            if (this%tempFilterCountDown <= 0) then
                 this%tempFilter = -1
             else
-                filter = this%tempFilter + tempFilterValueChangers(this%tempFilterCountDown * FILTER_MULTI)
-                this%tempFilterCountDown = this%tempFilterCountDown - 1
+                filter = this%tempFilter + &
+                    tempFilterValueChangers(this%tempFilterCountDown)
+        
+                if (this%tempFilterTimer%timerEnded()) then
+                    this%tempFilterCountDown = &
+                        this%tempFilterCountDown - 1
+
+                    call this%tempFilterTimer%timerRestart()
+                end if
             end if
+
         end if
 
         if (typ == TYPE_PLAYER_SPAWNER .OR. &
