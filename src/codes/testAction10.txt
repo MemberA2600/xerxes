@@ -8,7 +8,7 @@
   name(speak),
   ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink),
   ava(3, Chiaki, ChiakiNormBlink, Forest, ChiakiNormBlink), 	
-  text(I really hate this testlevel!|Even AI could design something better!,
+  text(I really hate this test level!|Even AI could design something better!,
        X,
        X,
        2,TextXerxes),
@@ -22,7 +22,7 @@
 
   name(oldMan),
   ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink), 	
-  text(Look! A poorly drawn old man!|Maybe he gives us some sidequest!,
+  text(Look! A poorly drawn old man!|Maybe he gives us some side-quests!,
        X,
        X,
        2,TextXerxes)	
@@ -48,3 +48,32 @@
  name(noMoreRain),
  night(F),
  clearW!
+
+ name(oldManSpeak1),
+ ava(1, Xerxes, XXHealerBlink  , Forest, XXHealerBlink), 
+ ava(3, Chiaki, ChiakiNormBlink, Forest, ChiakiNormBlink), 
+ ava(2, Einstein, OldManNPCSpeak, Forest, OldManNPCBlink), 
+ text(E = MC2!!,
+      X,
+      X,
+      2,TextOld),
+  ava(3, Chiaki, ChiakiNormSpeak, Forest, ChiakiNormBlink),
+  text(I think he would give us no side-quests\,|but headaches!,
+       X,
+       X,
+       2,TextChiakiNorm)
+ !
+ name(oldManSpeak2),
+ ava(1, Xerxes, XXHealerBlink  , Forest, XXHealerBlink), 
+ ava(3, Chiaki, ChiakiNormBlink, Forest, ChiakiNormBlink), 
+ ava(2, Einstein, OldManNPCSpeak, Forest, OldManNPCBlink), 
+ text(I have nothing else to say!,
+      X,
+      X,
+      2,TextOld),
+ ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink),
+ text(Thank God!,
+      X,
+      X,
+      2,TextXerxes)
+ !

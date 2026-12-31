@@ -128,11 +128,11 @@ MODULE GameMap
 
     logical                 :: waiting = .FALSE.
     integer(8)              :: waitingTriggerGRPNum = 0, waitingActionListNum = 0, waitingAction = 0
-    character(NAME_MAX_LEN) :: waitingAreaAction = ""
+    character(NAME_MAX_LEN) :: waitingExternalAction = ""
 
     TYPE NPC
         character(NAME_MAX_LEN) :: name, primaryAction, secondaryAction
-        integer                 :: mode
+        integer(1)              :: mode
         logical                 :: first, flashing
     END TYPE
 
@@ -280,7 +280,8 @@ MODULE GameMap
             !call displayDebug(n // " " // returnSpriteName(n))
             call changeAllSpritesTo(n, objName, returnSpriteName(n), LAYER_PLAYGROUND)
         case(TYPE_NPC_1, TYPE_NPC_2)
-            call addOrUpdateNPCList(n, NPC_AFTER_SECONDARY, 1, "", "", "")
+            if (loadType == NORMAL_ADD) &
+                call addOrUpdateNPCList(n, NPC_AFTER_SECONDARY, 1, "", "", "")
         end select
 
     end subroutine
@@ -754,15 +755,17 @@ MODULE GameMap
     subroutine checkForClosestUnitToInteractWith(b)
         integer(1)               :: b
         integer(4)               :: closestDist, tempDist
-        integer(1), parameter    :: maxDist = 40
+        integer(1), parameter    :: maxDist = 55
         integer(8)               :: ind
         integer(4)               :: x1, x2, y1, y2
-        type(SpritePoz), pointer :: that, closest
+        type(SpritePoz), pointer :: that, closest, f
         type(NPC)      , pointer :: p1
         logical                  :: flash
 
         if (printRoutineNames) call writeOutDebug("checkForClosestUnitToInteractWith")
-        if (waiting) return
+        if (waiting)                     return
+        if (waitingExternalAction /= "") return
+
         if (checkBigTextBuffer()) return
 
         closestDist = int(maxDist, 4)**2 + 1
@@ -802,24 +805,116 @@ MODULE GameMap
        end do
 
        if (associated(closest)) then
-           if (layerblocks(b)%spriteList(closest%ind)%tempFilter          == -1 .AND. & 
-               layerblocks(b)%spriteList(closest%ind)%tempFilterCountDown ==  0       &
-               ) then  
-
-               flash = .TRUE. 
+           if (getInGameControl(PRESS_ATTACK) .EQV. .FALSE.) then
+               if (layerblocks(b)%spriteList(closest%ind)%tempFilter          == -1 .AND. & 
+                   layerblocks(b)%spriteList(closest%ind)%tempFilterCountDown ==  0       &
+                   ) then  
+    
+                   flash = .TRUE. 
+    
+                   select case(closest%typFlag) 
+                   case(TYPE_NPC_1, TYPE_NPC_2)  
+                        CALL getNPCbyName(p1, closest%name, .TRUE.)  
+                        flash = p1%flashing 
+                   end select 
+    
+                   if (flash) call layerblocks(b)%spriteList(closest%ind)%addTempFilter(FILTER_GREEN, 10, 45)
+               end if 
+           else 
 
                select case(closest%typFlag) 
-               case(TYPE_NPC_1, TYPE_NPC_2)  
+               case(TYPE_NPC_1, TYPE_NPC_2) 
                     CALL getNPCbyName(p1, closest%name, .TRUE.)  
-                    flash = p1%flashing 
-               end select 
 
-               if (flash) call layerblocks(b)%spriteList(closest%ind)%addTempFilter(FILTER_GREEN, 10, 45)
-           end if 
+                    waitingExternalAction = getActionForNPC(closest%name)
+                    p1%first = .FALSE.                        
+
+                    call makeUnitFacing(playerOnMap, closest)
+                    call makeUnitFacing(closest, playerOnMap)
+
+                    if (allocated(followers)) then
+                        if (size(followers) > 0) then
+                            do ind = 1, size(followers), 1
+                               if (followers(ind) == "") cycle
+                               call addPointerByName(f, LAYER_PLAYGROUND, followers(ind))
+                               call makeUnitFacing(f, closest)
+                            end do
+                        end if
+                    end if
+
+                    call runAction(waitingExternalAction)
+                        
+                    if (.not. waiting) waitingExternalAction = ""
+               end select 
+          end if
        end if 
 
     end subroutine
 
+    subroutine makeUnitFacing(unit, lookAt)
+        type(spritePoz), pointer :: unit, lookAt
+        type(spritePoz)          :: dummy1, dummy2
+        character(2)             :: newDir
+        integer(4)               :: x1, y1, x2, y2
+        integer(4)               :: dx, dy, sector
+        real                     :: angle
+    
+        if (printRoutineNames) call writeOutDebug("makeUnitFacing")
+    
+        if (.not. associated(unit ))  return
+        if (.not. associated(lookAt)) return
+        
+        dummy1 = unit
+        dummy2 = lookAt
+        
+        call setHitBox(dummy1, &
+            layerBlocks(unit%bufferNum)%spriteList(unit%ind)%w, &
+            layerBlocks(unit%bufferNum)%spriteList(unit%ind)%h, &
+            .TRUE.)
+        
+        call setHitBox(dummy2, &
+            layerBlocks(lookAt%bufferNum)%spriteList(lookAt%ind)%w, &
+            layerBlocks(lookAt%bufferNum)%spriteList(lookAt%ind)%h, &
+            .TRUE.)
+        
+        call dummy1%getHitBoxCenter(x1, y1)
+        call dummy2%getHitBoxCenter(x2, y2)
+        
+        dx = x2 - x1
+        dy = y2 - y1
+    
+        if (dx == 0 .AND. dy == 0) return
+    
+        angle = atan2(real(dy), real(dx))
+        sector = modulo(nint(angle / (acos(-1.0) / 4.0)), 8)
+    
+        select case(sector)
+        case(0)
+            newDir = "E"
+        case(1)
+            newDir = "SE"
+        case(2)
+            newDir = "S"
+        case(3)
+            newDir = "SW"
+        case(4)
+            newDir = "W"
+        case(5)
+            newDir = "NW"
+        case(6)
+            newDir = "N"
+        case(7)
+            newDir = "NE"
+        end select
+    
+        call unit%changeSprite( &
+            unit%objectD%getSprite("stand" // trim(newDir)))
+    
+        call unit%idleCounter%timerRestart()
+    
+        if (associated(unit, playerOnMap)) lastDir = newDir
+    
+    end subroutine
 
     subroutine checkPlayerInAreas(b)
         integer(1)                  :: b
@@ -848,9 +943,9 @@ MODULE GameMap
                                   call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName)
 
                                   action = areaList(num)%action  
-                                  waitingAreaAction = action
+                                  waitingExternalAction = action
                                   call runAction(action)
-                                  if (.not. waiting) waitingAreaAction = ""
+                                  if (.not. waiting) waitingExternalAction = ""
 
                                   return  
                               end if  
@@ -870,8 +965,7 @@ MODULE GameMap
         integer(8)          :: ind, ind2, startIndex, endIndex, triggerCount, startIndex2, startIndex3
         if (printRoutineNames) call writeOutDebug("runTriggers")
     
-        if ((.not. allocated(triggers))  .OR. &
-            (.not. allocated(actions ))) return
+        if (.not. allocated(actions )) return
 
         if (checkBigTextBuffer()) return
 
@@ -887,10 +981,10 @@ MODULE GameMap
         end if
 
         if (waitingTriggerGRPNum == 0) then
-            if (waitingAreaAction /= "") then
-                call runAction(waitingAreaAction)
+            if (waitingExternalAction /= "") then
+                call runAction(waitingExternalAction)
             
-                if (.not. waiting) waitingAreaAction = ""
+                if (.not. waiting) waitingExternalAction = ""
             
                 return
             end if
@@ -899,6 +993,8 @@ MODULE GameMap
         else    
             startIndex2 = waitingTriggerGRPNum 
         end if
+
+        if (.not. allocated(triggers )) return
 
         triggerGroups: &
         do ind = startIndex2, size(triggers), 1
@@ -2660,7 +2756,7 @@ MODULE GameMap
         character(MAX_PATH_LEN)               :: fname
         integer(2), dimension(:), allocatable :: fullD
         integer(8)                            :: siz, ind, ind2, numOfUnits, sizT, sizA
-        integer                               :: areaCount                                   
+        integer                               :: areaCount, npcCount                                   
         if (printRoutineNames) call writeOutDebug("saveMap")
 
         fname = FileDialog("map\", .TRUE., "xxm ")  
@@ -2765,6 +2861,32 @@ MODULE GameMap
           end do    
       end if    
 
+      !  
+      ! 4 bytes: Number of NPCs 
+      ! For every item  
+      ! -- 1 BYTE : Size of NPC Name
+      ! -- X BYTES: Name of NPC
+      ! -- 1 BYTE : Size of First  Action
+      ! -- X BYTES: Name of First  Action   
+      ! -- 1 BYTE : Size of Second Action
+      ! -- X BYTES: Name of Second Action 
+      ! -- 1 BYTE : Mode
+      ! -- 1 BYTE : Flags  
+      !  
+
+      siz = siz + 4
+      npcCount = 0
+
+      if (allocated(npcList)) then
+          do ind = 1, size(npcList), 1  
+             siz      = siz + 5 + len_trim(npcList(ind)%name           ) + &
+                                  len_trim(npcList(ind)%primaryAction  ) + &
+                                  len_trim(npcList(ind)%secondaryAction)    
+             npcCount = npcCount + 1
+
+          end do  
+      end if                                      
+
       allocate(fullD(siz), stat = rc)  
       if (rc /= 0) call displayDebug("Failed to allocate bytes for saving the Map!")  
 
@@ -2840,6 +2962,21 @@ MODULE GameMap
           end do    
       end if
   
+      call WriteInt4ToData(fullD, ind, npcCount)  
+
+      do ind2 = 1, npcCount, 1  
+         call putName(fullD, ind, trim(npcList(ind2)%name           ))
+         call putName(fullD, ind, trim(npcList(ind2)%primaryAction  ))
+         call putName(fullD, ind, trim(npcList(ind2)%secondaryAction))
+
+         fullD(ind) = npcList(ind2)%mode  
+         ind        = ind + 1   
+
+         fullD(ind) = merge(1, 0, npcList(ind2)%flashing) 
+         ind        = ind + 1   
+
+      end do  
+
       call writeBin2File(fname, fullD, .TRUE., .TRUE.)
 
     end subroutine
@@ -2849,12 +2986,14 @@ MODULE GameMap
         if (printRoutineNames) call writeOutDebug("resetMapSettings")
 
         lockCameraToPlayer = .FALSE.
-        cameraFollowUnit   = 0
-        cameraDestX        = 0
-        cameraDestY        = 0
-        playerOnMapName    = ""
-        autoSpawnerName    = ""
-        spawnPlayerName    = ""
+        cameraFollowUnit      = 0
+        cameraDestX           = 0
+        cameraDestY           = 0
+        playerOnMapName       = ""
+        autoSpawnerName       = ""
+        spawnPlayerName       = ""
+        waitingExternalAction = ""
+        waiting               = .FALSE.
 
         nullify(playerOnMap)
 
@@ -2964,7 +3103,15 @@ MODULE GameMap
         if (.not. allocated(npcList)) return
     
         n = size(npcList)
-    
+        if (n == 1) then
+            deallocate(npcList, stat = rc)
+            if (rc /= 0) then
+                call displayDebug("Failed to deallocate NPC List!")
+                return
+            end if  
+            return
+        end if          
+
         do ind = 1, n
     
             if (npcList(ind)%name /= name) cycle
@@ -3277,7 +3424,8 @@ MODULE GameMap
         integer(1)                             :: stat
         logical                                :: addCwd
         integer(4)                             :: numOfUnits, x, y, numOfAll, num
-        character(MAX_PATH_LEN)                :: uName, oName, areaName, actionName 
+        character(MAX_PATH_LEN)                :: uName, oName, areaName, actionName, &
+                                                  npcName, firstA, secondA   
         logical                                :: dbg = .FALSE.
         if (printRoutineNames) call writeOutDebug("loadMapFile")
 
@@ -3393,6 +3541,42 @@ MODULE GameMap
            offset = offset + 1   
 
         end do        
+
+        if (allocated(npcList)) then
+            deallocate(npcList, stat = stat)
+            if (stat /= 0) call displayDebug("Failed to deallocate NPC List!")
+        end if
+            
+        numOfAll = ReadInt4FromData(d, offset)
+        if (numOfAll > 0) then
+            allocate(npcList(numOfAll), stat = stat)
+            if (stat /= 0) call displayDebug("Failed to allocate NPC List!")
+    
+            do num = 1, numOfAll, 1
+               call getName(d, offset, nameLen, npcName)
+               call getName(d, offset, nameLen, firstA)
+               call getName(d, offset, nameLen, secondA)
+    
+               npcList(num)%name            = npcName
+               npcList(num)%primaryAction   = firstA
+               npcList(num)%secondaryAction = secondA
+    
+               npcList(num)%first           = .TRUE. 
+               npcList(num)%mode            = d(offset) 
+               offset                       = offset + 1
+     
+               npcList(num)%flashing        = btest(d(offset) , 0)
+               offset                       = offset + 1
+                 
+            end do
+        end if
+
+
+        if (offset /= siz + 1) then
+            call displayDebug("Map deserialization size mismatch!")
+            r = .FALSE.
+            return
+        end if
 
         call flushBuffer()
 

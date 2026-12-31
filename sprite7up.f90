@@ -7,8 +7,8 @@ MODULE sprite7up
     USE subs
     USE engineConstants
     USE winapis
-    use IFPORT
     use imageFactory
+    use IFPORT
     use colors
     use screen
     use gameobject
@@ -27,7 +27,7 @@ MODULE sprite7up
                                      checkCollision, addPointerByNameXY, layerBlocks, checkAllCollisions, &
                                      DROPALLUNITS, reorderPoz, checkForPossibleOverlaps, addPointerByName, &
                                      SETPOINTERBYNAME, changeXY, getSpritePozNamesByType, renameAllByType, &
-                                     removeAllByTypeAndName, changeAllSpritesTo, calculateHBXY
+                                     removeAllByTypeAndName, changeAllSpritesTo, calculateHBXY, SETHITBOX 
 
     logical, parameter            :: printRoutineNames = .FALSE.                                                  
 
@@ -216,17 +216,22 @@ MODULE sprite7up
 
     end function
 
-    subroutine getHitBoxCenter(this, centerX, centerY)  
-        class(SpritePoz)    :: this
-        integer(4)          :: centerX, centerY
+    subroutine getHitBoxCenter(this, centerX, centerY)
+        class(SpritePoz)        :: this
+        integer(4), intent(out) :: centerX, centerY
+        integer(2)              :: w, h
+    
         if (printRoutineNames) call writeOutDebug("getHitBoxCenter")
-
-        call calculateHBXY(this, centerX, centerY, this%hitBoxW, this%hitBoxH)
-
-        centerX = centerX + (this%hitBoxW / 2)
-        centerY = centerY + (this%hitBoxH / 2)
-
-    end subroutine 
+    
+        w = layerBlocks(this%bufferNum)%spriteList(this%ind)%w
+        h = layerBlocks(this%bufferNum)%spriteList(this%ind)%h
+    
+        call calculateHBXY(this, centerX, centerY, w, h)
+    
+        centerX = centerX + this%hitBoxW / 2
+        centerY = centerY + this%hitBoxH / 2
+    
+    end subroutine
 
     function checkAllCollisions(this, justCheck) result(colliding)
         class(spritePoz), target :: this

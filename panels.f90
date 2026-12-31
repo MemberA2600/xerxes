@@ -36,7 +36,7 @@ MODULE panels
     type(counterTimer)              :: bigTextTimer, weatherTimer
 
     integer(1), parameter           :: speechFontW = 9, speechFontH = 17, nameFontW = 9, nameFontH = 17, &
-                                       avaStartXY = 29 
+                                       avaStartXY = 28 
     integer(2)                      :: writeSpeed    
     character(NAME_MAX_LEN)         :: tiaName
     
@@ -245,7 +245,7 @@ MODULE panels
         integer(1) :: rc
         if (printRoutineNames) call writeOutDebug("drawText")
     
-        if (getInGameControl(IND_JOY_BUTTON2)) then
+        if (getInGameControl(PRESS_CHARGE)) then
             if (.not. pressedJoy2) then
                 pressedJoy2 = .TRUE.
                 
@@ -269,7 +269,7 @@ MODULE panels
         lineCount    = 1
         firstNewLine = 0
 
-        if (getInGameControl(IND_JOY_BUTTON1)) then
+        if (getInGameControl(PRESS_ATTACK)) then
             if (textIndex < len_trim(bigTextBuffer)) then
                 textIndex = textIndex + 5
                 if (textIndex > len_trim(bigTextBuffer)) then
@@ -346,7 +346,7 @@ MODULE panels
             "CDEFGHIJKLMNOPQR" // &
             "STUVWXYZ¡…”÷’⁄‹€" // &
             "ƒ:;?!""%&'()+-,./" // &
-            achar(92) // "_ "
+            achar(92) // "_= "
 
         if (printRoutineNames) call writeOutDebug("getFontIndex")
 
