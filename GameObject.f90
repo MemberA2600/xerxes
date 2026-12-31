@@ -17,7 +17,7 @@ MODULE GameObject
     public   :: objManagerWindow, objectWindowThings, initSpriteNameListPointers, &
                 loadObjFile, initObjList, dropObjList, getGameObjByName, ObjectData, &
                 getEditorSprite, getSprite, getUnitNames, getDirFromName, getGameObjNamesByType, &
-                disableSolidity       
+                disableSolidity, isTypSuitableForObj       
 
     logical, parameter    :: printRoutineNames = .FALSE.                                                  
     logical               :: canKill, bullshit
@@ -183,6 +183,24 @@ MODULE GameObject
 
     end subroutine
 
+    function isTypSuitableForObj(obj, typ) result(r)
+        type(objectData) :: obj
+        integer(1)       :: typ
+        logical          :: r
+
+        select case(typ)
+        case (TYPE_TRIGGERABLE)
+             r = obj%triggerable
+        case (TYPE_LOOKER)
+             r = (obj%objType == TYPE_PLAYER_MAP   .OR. &
+                  obj%objType == TYPE_FOLLOWER_MAP .OR. &
+                  obj%objType == TYPE_NPC_1)
+        case default
+             r = (obj%objType == typ)
+        end select
+
+    end function
+
     subroutine getGameObjNamesByType(list, typ)
          integer(1)                                         :: typ, rc
          integer(4)                                         :: num, counter
@@ -197,7 +215,7 @@ MODULE GameObject
          counter = 0
 
          do num = 1, size(gameObjectList), 1
-            if (gameObjectList(num)%objType == typ) then    
+            if (isTypSuitableForObj(gameObjectList(num), typ)) then    
                 counter = counter + 1
             end if
          end do
@@ -208,7 +226,7 @@ MODULE GameObject
          counter = 0
 
          do num = 1, size(gameObjectList), 1
-            if (gameObjectList(num)%objType == typ) then    
+            if (isTypSuitableForObj(gameObjectList(num), typ)) then    
                 counter       = counter + 1
                 list(counter) = gameObjectList(num)%name
             end if

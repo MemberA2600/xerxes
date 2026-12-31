@@ -30,9 +30,19 @@ MODULE TriggerAction
     logical, parameter                                       :: printRoutineNames = .FALSE.                                                  
     character(:), allocatable, target                        :: actionText, triggerText
 
-    type allocStr
-         character(:) , allocatable                          :: str
+    integer(1), parameter                                    :: GROUP_DIRS = 1, GROUP_COLORS = 2, GROUP_TEXTSPEED = 3
+
+    type keyValue
+        character(:), allocatable :: key
+        character(:), allocatable :: val
     end type
+    
+    type keyValueGroup
+        character(:), allocatable                 :: name
+        type(keyValue), dimension(:), allocatable :: keyValues
+    end type
+    
+    type(keyValueGroup), dimension(NUMBER_OF_CONSTANTGROUPS), target :: bindings
 
     type stStruct
         character(:)  , allocatable                          :: command
@@ -43,7 +53,7 @@ MODULE TriggerAction
          character(NAME_MAX_LEN)               :: name
          integer(1)                            :: allowedMode 
          logical, dimension(3)                 :: allowedMapType  
-         integer(1), dimension(:), allocatable :: paramTypes, paramDetails   
+         integer(1), dimension(:), allocatable :: paramTypes, paramDetails, constantBindings   
     end type
 
     type(command), dimension(:), allocatable   :: commandList
@@ -1212,6 +1222,12 @@ MODULE TriggerAction
                      tempTrigger%typ = TRIGGER_TYPE_ENTER
                case("elapsedTime")
                      tempTrigger%typ = TRIGGER_TYPE_ELAPSEDTIME
+               case("always")
+                     tempTrigger%typ = TRIGGER_TYPE_ALWAYS
+               case("never")
+                     tempTrigger%typ = TRIGGER_TYPE_NEVER
+               case("every")
+                     tempTrigger%typ = TRIGGER_TYPE_EVERY
                end select     
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1302,8 +1318,12 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_NIGHT
                case("rain")
                      tempAction%typ = ACTION_TYPE_RAIN
-               case("clearW")
+               case("haarp")
                      tempAction%typ = ACTION_TYPE_CLEARW
+               case("flash")
+                     tempAction%typ = ACTION_TYPE_FLASH
+               case("lookAt")
+                     tempAction%typ = ACTION_TYPE_LOOKAT
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1623,6 +1643,9 @@ MODULE TriggerAction
                           call buildError(errorText, groupNum, actionNum, 0, "tooManyParams", delimiterNormChar)
                        else
                            do num = 1, c, 1 
+                              call resolveConstant(statementStruct%params(num)%str, &
+                                                   commandList(ind)%constantBindings(num))
+
                               call checkParam(statementStruct%params(num)%str,    &
                                               commandList(ind)%paramTypes(num),   &
                                               commandList(ind)%paramDetails(num), &
@@ -1647,6 +1670,28 @@ MODULE TriggerAction
 
         call buildError(errorText, groupNum, actionNum, 0, "commandNotFound", statementStruct%command)
 
+    end subroutine
+
+    subroutine resolveConstant(txt, groupInd)
+        character(:), allocatable, intent(inout) :: txt
+        integer(1), intent(in)                  :: groupInd
+        integer(8)                              :: ind
+        if (printRoutineNames) call writeOutDebug("resolveConstant")
+    
+        if (groupInd < 1) return
+        if (groupInd > size(bindings)) return
+    
+        if (.not. allocated(bindings(groupInd)%keyValues)) return
+    
+        do ind = 1, size(bindings(groupInd)%keyValues)
+    
+            if (txt == bindings(groupInd)%keyValues(ind)%key) then
+                txt = bindings(groupInd)%keyValues(ind)%val
+                return
+            end if
+    
+        end do
+    
     end subroutine
 
     subroutine extraCheck(errorText, statementStruct, actionNum, groupNum)
@@ -1786,7 +1831,7 @@ MODULE TriggerAction
         integer(1)                                         :: paramType, paramDetail, rc, paramNum
         character(:), allocatable, intent(inout)           :: errorText      
         integer(2)                                         :: actionNum, groupNum
-        character(NAME_MAX_LEN), dimension(:), allocatable :: list        
+        character(NAME_MAX_LEN), dimension(:), allocatable :: list, list1, list2        
         integer                                            :: ind
         logical                                            :: found, skip
         character(:), allocatable                          :: bool
@@ -1816,18 +1861,60 @@ MODULE TriggerAction
              skip = .FALSE.   
 
              select case(paramDetail) 
-             case(TYPE_ACTION)
-                  call collectNames(list, TYPE_ACTION        , .FALSE.)
-             case(TYPE_PLAYER_MAP)
-                  call collectNames(list, TYPE_PLAYER_MAP    , .TRUE. )
-             case(TYPE_PLAYER_SPAWNER)
-                  call collectNames(list, TYPE_PLAYER_SPAWNER, .FALSE.)
-             case(TYPE_AREA)
-                  call collectNames(list, TYPE_AREA          , .FALSE.)
-             case(TYPE_FOLLOWER_MAP)
-                  call collectNames(list, TYPE_FOLLOWER_MAP  , .TRUE. )
-             case(TYPE_TIA)
-                  call collectNames(list, TYPE_TIA           , .FALSE. )
+             case(TYPE_ACTION, TYPE_AREA, TYPE_PLAYER_SPAWNER, TYPE_TIA)
+                  call collectNames(list, paramDetail, .FALSE.)
+             case(TYPE_TRIGGERABLE, TYPE_LOOKER)
+                  call collectNames(list1, paramDetail, .FALSE.)
+                  call collectNames(list2, paramDetail, .TRUE. )
+
+                  if (allocated(list1) .AND. allocated(list2)) then
+                      allocate(list(size(list1) + size(list2)), stat = rc)
+                        
+                      if (rc /= 0) then
+                          call displayDebug("Failed to allocate merged list!")
+                          return
+                      end if
+                        
+                      list(1:size(list1))  = list1
+                      list(size(list1)+1:) = list2
+                  else if (allocated(list1)) then
+                      allocate(list(size(list1)), stat = rc)
+                        
+                      if (rc /= 0) then
+                          call displayDebug("Failed to allocate list as list1!")
+                          return
+                      end if
+
+                      list = list1
+                  else if (allocated(list2)) then
+                      allocate(list(size(list2)), stat = rc)
+                        
+                      if (rc /= 0) then
+                          call displayDebug("Failed to allocate list as list2!")
+                          return
+                      end if
+  
+                      list = list2
+                  else
+                      allocate(list(0))
+                  end if
+
+                  if (allocated(list1)) then
+                      deallocate(list1, stat = rc)
+                      if (rc /= 0) call displayDebug("Failed to deallocate list1 of collected names!")
+                  end if      
+
+                  if (allocated(list2)) then
+                      deallocate(list2, stat = rc)
+                      if (rc /= 0) call displayDebug("Failed to deallocate list2 of collected names!")
+                  end if      
+
+                  !do ind = 1, size(list), 1
+                  !   call writeOutDebug(list(ind)) 
+                  !end do    
+
+             case(TYPE_PLAYER_MAP, TYPE_FOLLOWER_MAP)
+                  call collectNames(list, paramDetail, .TRUE. )
              case(TYPE_COMPARE)
                   if (trim(adjustl(paramStr)) == equal           .OR. &
                       trim(adjustl(paramStr)) == notEqual        .OR. &
@@ -2126,7 +2213,7 @@ MODULE TriggerAction
         end if
 
         if (paramNum > 0) then
-            write(actionSrt, "(I1.1)") paramNum 
+            write(paramSrt, "(I4.4)") paramNum
             eText = trim(eText) // " | " // paramSrt
         end if
 
@@ -2142,148 +2229,323 @@ MODULE TriggerAction
 
     end subroutine
 
+    subroutine loadConstants()
+        type(allocStr), dimension(:), allocatable :: list
+        character(:), allocatable :: groupName
+        integer(8) :: ind, ind2, groupInd
+        integer(8) :: startInd, itemCount, p1, p2
+        integer    :: rc
+    
+        if (printRoutineNames) call writeOutDebug("loadConstants")
+    
+        call getCompressedCSV("constants", .TRUE., list)
+    
+        if (.not. allocated(list)) return
+    
+        ! Clear previous bindings
+    
+        do ind = 1, size(bindings)
+    
+            if (allocated(bindings(ind)%keyValues)) then
+                deallocate(bindings(ind)%keyValues, stat = rc)
+                if (rc /= 0) then
+                    call displayDebug("Failed to deallocate bindings!")
+                    return
+                end if
+            end if
+    
+            bindings(ind)%name = ""
+    
+        end do
+    
+        groupInd = 0
+        startInd = 1
+    
+        do while (startInd <= size(list))
+    
+            p1 = index(list(startInd)%str, ";")
+    
+            if (p1 == 0) then
+                call displayDebug("Invalid constant definition!")
+                return
+            end if
+    
+            groupName = list(startInd)%str(1:p1-1)
+            itemCount = 0
+    
+            ! Count items belonging to this group
+    
+            do ind = startInd, size(list)
+    
+                p1 = index(list(ind)%str, ";")
+    
+                if (p1 == 0) then
+                    call displayDebug("Invalid constant definition!")
+                    return
+                end if
+    
+                if (list(ind)%str(1:p1-1) /= groupName) exit
+    
+                itemCount = itemCount + 1
+    
+            end do
+    
+            groupInd = groupInd + 1
+    
+            if (groupInd > size(bindings)) then
+                call displayDebug("Too many constant groups!")
+                return
+            end if
+    
+            bindings(groupInd)%name = groupName
+    
+            allocate(bindings(groupInd)%keyValues(itemCount), stat = rc)
+    
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate KeyValues!")
+                return
+            end if
+    
+            ! Populate key-value pairs
+    
+            do ind2 = 1, itemCount
+    
+                ind = startInd + ind2 - 1
+    
+                p1 = index(list(ind)%str, ";")
+                p2 = index(list(ind)%str(p1+1:), ";") + p1
+    
+                if (p2 == p1) then
+                    call displayDebug("Invalid key-value pair!")
+                    return
+                end if
+    
+                bindings(groupInd)%keyValues(ind2)%key = &
+                    list(ind)%str(p1+1:p2-1)
+    
+                bindings(groupInd)%keyValues(ind2)%val = &
+                    list(ind)%str(p2+1:)
+    
+            end do
+    
+            startInd = startInd + itemCount
+    
+        end do
+    
+    end subroutine
+
     subroutine loadSyntax()
-        integer(2), dimension(:), allocatable           :: bytes
-        character(:), allocatable                       :: c
-        integer(8)                                      :: L, ind, startInd, endInd, CR, insertNum, ind2, iii         
-        integer(1)                                      :: rc
-
-        character(NAME_MAX_LEN)                         :: name
-        integer(1)                                      :: flags, whereToUse
+        type(allocStr), dimension(:), allocatable      :: list
+        integer(8)                                     :: ind, ind2
+        integer                                        :: rc
+    
+        character(NAME_MAX_LEN)                        :: name, bindName
+        integer(1)                                     :: flags, whereToUse, iii, bindNum, p 
         character(NAME_MAX_LEN), &
-                   dimension(NUMBER_OF_STATEMENTPARAMS) :: paramStr
-        logical                                         :: header
-        character(:), allocatable                       :: tempParam
-
+                   dimension(NUMBER_OF_STATEMENTPARAMS)  :: paramStr
+        character(NAME_MAX_LEN), &
+                   dimension(NUMBER_OF_CONSTANTBINDINGS) :: bindingStr
+    
+        character(:), allocatable                      :: tempParam
+    
         if (printRoutineNames) call writeOutDebug("loadSyntax")
 
-        call loadBinary("syntax.xxs", bytes, L, .TRUE.)
-
-        allocate(character(len = L) :: c, stat = RC)
-        if (rc /= 0) call displayDebug("Failed to allocate character for syntax bytes!")
-
-        do ind = 1, L, 1
-           c(ind:ind) = achar(bytes(ind))
-        end do
-
-        insertNum = 0        
-        do ind = 1, L, 1
-           if (c(ind:ind) == achar(10) .OR. ind == L) then 
-               insertNum = insertNum + 1 
-           end if 
-        end do
-
-        allocate(commandList(insertNum), stat = rc)
-        if (rc /= 0) call displayDebug("Failed to allocate CommandList!")
-
-        endInd    = 0
-        insertNum = 0        
-        header    = .TRUE.
-
-        do 
-            if (endInd == L) exit
-            CR         = 0 
-            do ind = endInd + 1, L, 1
-               if (c(ind:ind) == achar(13)) CR = ind 
-               if (c(ind:ind) == achar(10) .OR. ind == L) then
-                   if (CR == 0) CR = ind 
-                   startInd        = endInd + 1 
-                   endInd          = ind  
-                
-                   if (startInd == endInd) exit 
-                   if (header) then
-                       header = .FALSE.
-                   else     
-                       read(c(startInd : CR), DECIMAL="COMMA", fmt=*, iostat = rc ) & 
-                            name, flags, whereToUse, paramStr      
-                        
-                       insertNum = insertNum + 1
-                       if (rc /= 0) call displayDebug("Failed to read Syntax! " // c(startInd : CR))     
-                    
-                       commandList(insertNum)%name = name
-                       do ind2 = 1, 3, 1
-                          if (btest(flags, ind2 - 1)) then  
-                             commandList(insertNum)%allowedMapType(ind2) = .TRUE.   
-                          else
-                             commandList(insertNum)%allowedMapType(ind2) = .FALSE.               
-                          end if    
-                       end do  
-
-                       commandList(insertNum)%allowedMode = whereToUse
-
-                       iii = 0
-
-                       do ind2 = 1, size(paramStr), 1
-                            tempParam = paramStr(ind2)
-                            call removeNewlines(tempParam)
-                            paramStr(ind2) = trim(adjustl(tempParam))
-                        
-                            if (paramStr(ind2) /= "null") then
-                                iii = iii + 1
-                            else
-                                exit
-                            end if
-                       end do
-                                                
-                       if (iii > 0) then
-                           allocate(commandList(insertNum)%paramTypes(iii), stat = rc)  
-                           if (rc /= 0) call displayDebug("Failed to allocate Paramtypes!")
-
-                           allocate(commandList(insertNum)%paramDetails(iii), stat = rc)  
-                           if (rc /= 0) call displayDebug("Failed to allocate Paramtypes!")  
-
-                           do ind2 = 1, iii, 1
-                              select case(paramStr(ind2))          
-                              case("int")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_INT  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_EMPTY 
-                              case("bool")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_INT  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_BOOL  
-                              case("char")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_EMPTY  
-                              case("action")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_ACTION
-                              case("player")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_PLAYER_MAP
-                              case("spawner")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_PLAYER_SPAWNER
-                              case("follower")
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_FOLLOWER_MAP
-                              case("value")  
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_NULL  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_VALUE
-                              case("compare")  
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_COMPARE
-                              case("arithmetic")  
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_ARITHMETIC
-                              case("area")  
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_AREA
-                              case("tia")  
-                                    commandList(insertNum)%paramTypes(ind2)   = VAR_CHAR  
-                                    commandList(insertNum)%paramDetails(ind2) = TYPE_TIA
-                              case default
-                                    call displayDebug("Invalid paramtype " // trim(paramStr(ind2)) // "!")
-                              end select  
-                           end do  
-                         
-                       end if  
-                   end if 
-               end if      
+        call loadConstants()
+        call getCompressedCSV("syntax", .TRUE., list)
+    
+        if (.not. allocated(list)) return
+    
+        if (allocated(commandList)) then
+            deallocate(commandList, stat = rc)
+            if (rc /= 0) then
+                call displayDebug("Failed to deallocate CommandList!")
+                return
+            end if
+        end if
+    
+        allocate(commandList(size(list)), stat = rc)
+    
+        if (rc /= 0) then
+            call displayDebug("Failed to allocate CommandList!")
+            return
+        end if
+    
+        do ind = 1, size(list)
+    
+            read(list(ind)%str, DECIMAL="COMMA", fmt=*, iostat=rc) &
+                 name, flags, whereToUse, paramStr, bindingStr
+    
+            if (rc /= 0) then
+                call displayDebug("Failed to read Syntax! " // list(ind)%str)
+                deallocate(commandList)
+                return
+            end if
+    
+            commandList(ind)%name        = name
+            commandList(ind)%allowedMode = whereToUse
+    
+            do ind2 = 1, 3
+                commandList(ind)%allowedMapType(ind2) = btest(flags, ind2 - 1)
             end do
+    
+            iii = 0
+    
+            do ind2 = 1, size(paramStr)
+                tempParam = paramStr(ind2)
+                call removeNewlines(tempParam)
+                paramStr(ind2) = trim(adjustl(tempParam))
+    
+                if (paramStr(ind2) == "null") exit
+    
+                iii = iii + 1
+            end do
+    
+            if (iii == 0) cycle
+    
+            allocate(commandList(ind)%paramTypes(iii), stat=rc)
+    
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate ParamTypes!")
+                deallocate(commandList)
+                return
+            end if
+    
+            allocate(commandList(ind)%paramDetails(iii), stat=rc)
+    
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate ParamDetails!")
+                deallocate(commandList)
+                return
+            end if
+    
+            do ind2 = 1, iii
+    
+                select case(paramStr(ind2))
+    
+                case("int")
+                    commandList(ind)%paramTypes(ind2)   = VAR_INT
+                    commandList(ind)%paramDetails(ind2) = TYPE_EMPTY
+    
+                case("bool")
+                    commandList(ind)%paramTypes(ind2)   = VAR_INT
+                    commandList(ind)%paramDetails(ind2) = TYPE_BOOL
+    
+                case("char")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_EMPTY
+    
+                case("action")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_ACTION
+    
+                case("player")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_PLAYER_MAP
+    
+                case("spawner")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_PLAYER_SPAWNER
+    
+                case("follower")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_FOLLOWER_MAP
+    
+                case("value")
+                    commandList(ind)%paramTypes(ind2)   = VAR_NULL
+                    commandList(ind)%paramDetails(ind2) = TYPE_VALUE
+    
+                case("compare")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_COMPARE
+    
+                case("arithmetic")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_ARITHMETIC
+    
+                case("area")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_AREA
+    
+                case("tia")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_TIA
+    
+                case("triggerable")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_TRIGGERABLE
+    
+                case("looker")
+                    commandList(ind)%paramTypes(ind2)   = VAR_CHAR
+                    commandList(ind)%paramDetails(ind2) = TYPE_LOOKER
+
+                case default
+                    call displayDebug("Invalid paramtype " // &
+                                      trim(paramStr(ind2)) // "!")
+                    deallocate(commandList)
+                    return
+    
+                end select
+    
+            end do
+            allocate(commandList(ind)%constantBindings(iii), stat=rc)
+            
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate ConstantBindings!")
+                deallocate(commandList)
+                return
+            end if
+
+            commandList(ind)%constantBindings = 0
+
+            do ind2 = 1, NUMBER_OF_CONSTANTBINDINGS, 1
+               if (bindingStr(ind2) /= "null") then                                   
+                    p = index(bindingStr(ind2), "|")
+                    
+                    if (p == 0) then
+                        call displayDebug("Invalid constant binding!")
+                        return
+                    end if
+                    
+                    read(bindingStr(ind2)(1:p-1), fmt=*, iostat=rc) bindNum
+                    
+                    if (rc /= 0) then
+                        call displayDebug("Invalid binding parameter!")
+                        return
+                    end if
+                    
+                    bindName = trim(adjustl(bindingStr(ind2)(p+1:)))      
+          
+                    if (rc /= 0) then
+                        call displayDebug("Invalid constant binding! (" // trim(bindingStr(ind2)) // ")")
+                        return
+                    end if
+                
+                    if (bindNum < 1 .OR. &
+                        bindNum > size(commandList(ind)%constantBindings)) then
+                
+                        call displayDebug("Invalid binding parameter index!")
+                        return
+                
+                    end if
+                
+                    select case(bindName)
+                
+                    case("dirs")
+                        commandList(ind)%constantBindings(bindNum) = GROUP_DIRS
+                    case("colors")
+                        commandList(ind)%constantBindings(bindNum) = GROUP_COLORS
+                    case("textSpeed")
+                        commandList(ind)%constantBindings(bindNum) = GROUP_TEXTSPEED                
+                    case default
+                        call displayDebug("Unknown constant group: " // trim(bindName))
+                        return
+                
+                    end select
+               end if 
+            end do
+
         end do
-
-        deallocate(c, stat = rc)
-        if (rc /= 0) call displayDebug("Failed to deallocate character for syntax bytes!")
-
+    
     end subroutine
 
     function typText(c, ingame) result(r)

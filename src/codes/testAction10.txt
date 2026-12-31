@@ -47,7 +47,7 @@
 
  name(noMoreRain),
  night(F),
- clearW!
+ haarp!
 
  name(oldManSpeak1),
  ava(1, Xerxes, XXHealerBlink  , Forest, XXHealerBlink), 

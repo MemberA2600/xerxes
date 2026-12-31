@@ -1,0 +1,11 @@
+#                   #
+#  Testing Trigger  #
+#                   #
+
+ startMap?
+ call(spawnUnits),
+ deactivate!
+
+ elapsedTime(0,0,8)?
+ call(testingNewShit),
+ deactivate!

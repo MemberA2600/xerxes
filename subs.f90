@@ -14,6 +14,7 @@ MODULE subs
       use SHELL32
       USE WINMM
       use winfolderdialog
+      use DataLoader  
 
       IMPLICIT NONE
 
@@ -23,12 +24,16 @@ MODULE subs
                            randInt, getTime, FileDialog, countCharInString, &
                            getNextPoz, dFile, f2bitsTo1Bit, getNullTermString, &
                            CWD, setCWD, getScreenSizeId, getSpeed, getDir, getLastOK, &
-                           stringHas, WDialogGetStringA, isNum 
+                           stringHas, WDialogGetStringA, isNum, getCompressedCSV, allocStr 
 
       logical, parameter      :: printRoutineNames = .FALSE.                                                  
       CHARACTER(20)           :: msgString
       INTEGER(KIND = 1)       :: speed, timer, screenSize
       CHARACTER(MAX_PATH_LEN) :: CWDReal  
+
+      type allocStr
+           character(:) , allocatable :: str
+      end type
 
       CONTAINS  
 
@@ -449,6 +454,91 @@ MODULE subs
            s = s // char(num) 
         end do
     end subroutine
+
+    subroutine getCompressedCSV(dbName, h, list)
+        character(*), intent(in)                       :: dbName
+        logical, intent(in)                            :: h
+        type(allocStr), allocatable, intent(out)       :: list(:)
+    
+        integer(2), allocatable :: bytes(:)
+        character(:), allocatable :: c
+        integer(8) :: L, ind, startInd, endInd, insertNum
+        integer    :: rc
+        logical    :: header
+    
+        if (printRoutineNames) call writeOutDebug("getCompressedCSV")
+    
+        header = h
+    
+        call loadBinary(trim(CWD()) // "\data\" // &
+                        trim(dbName) // ".xxc", bytes, L, .TRUE.)
+    
+        allocate(character(len = L) :: c, stat = rc)
+    
+        if (rc /= 0) then
+            call displayDebug("Failed to allocate character for syntax bytes!")
+            return
+        end if
+    
+        do ind = 1, L
+            c(ind:ind) = achar(bytes(ind))
+        end do
+    
+        ! Count lines
+    
+        insertNum = merge(-1, 0, header)
+    
+        do ind = 1, L
+            if (c(ind:ind) == achar(10) .OR. ind == L) then
+                insertNum = insertNum + 1
+            end if
+        end do
+    
+        allocate(list(max(0_8, insertNum)), stat = rc)
+    
+        if (rc /= 0) then
+            call displayDebug("Failed to allocate CSV list!")
+            return
+        end if
+    
+        ! Extract lines
+    
+        startInd  = 1
+        insertNum = 0
+    
+        do ind = 1, L
+    
+            if (c(ind:ind) /= achar(10) .AND. ind /= L) cycle
+    
+            endInd = ind
+    
+            ! Remove LF
+    
+            if (c(endInd:endInd) == achar(10)) then
+                endInd = endInd - 1
+            end if
+    
+            ! Remove CR
+    
+            if (endInd >= startInd) then
+                if (c(endInd:endInd) == achar(13)) then
+                    endInd = endInd - 1
+                end if
+            end if
+    
+            if (header) then
+                header = .FALSE.
+            else
+                insertNum = insertNum + 1
+                list(insertNum)%str = c(startInd:endInd)
+            end if
+    
+            startInd = ind + 1
+    
+        end do
+    
+    end subroutine
+
 
 END MODULE subs
 

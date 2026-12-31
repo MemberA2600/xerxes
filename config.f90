@@ -43,12 +43,12 @@ MODULE config
         character(4)                           :: typ
         if (printRoutineNames) call writeOutDebug("loadConfig")
 
-        INQUIRE(FILE=trim(CWD()) // "\" // configName, exist = ex, size = s)
+        INQUIRE(FILE=trim(CWD()) // "\data\" // configName, exist = ex, size = s)
 
-        !call displayDebug(trim(CWD()) // "\" // configName)    
+        !call displayDebug(trim(CWD()) // "\data\" // configName)    
 
         if (ex == .TRUE.) then
-            call loadBinary(trim(CWD()) // "\" // configName, bytes, S, .FALSE.)
+            call loadBinary(trim(CWD()) // "\data\" // configName, bytes, S, .FALSE.)
 
             ind = 1     
             call read4CharFromBin(bytes, s, ind, typ)
@@ -66,6 +66,8 @@ MODULE config
 
             deallocate(bytes, stat = rc)
             if (rc /= 0) call displayDebug("Failed to deallocate Config File bytes!")
+        !else
+            !call displayDebug("No config found!!")
         end if
 
     end subroutine
@@ -90,7 +92,7 @@ MODULE config
         call getSoundSettings(bytes, ind)
         call getControllerSettings(bytes, ind)
 
-        call writeBin2File(trim(CWD()) // "\" // configName, bytes, .TRUE., .FALSE.)
+        call writeBin2File(trim(CWD()) // "\data\" // configName, bytes, .TRUE., .FALSE.)
 
     end subroutine
 

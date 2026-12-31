@@ -123,7 +123,8 @@ MODULE GameMap
 
     type(backUpData)                       :: backup
     type(Clock)                            :: elapsedTimeClock, attackClock, waitClock
-    
+    integer(8)                             :: elapsedSecBackUp    
+
     type(clock), dimension(:), allocatable :: customClocks
 
     logical                 :: waiting = .FALSE.
@@ -683,6 +684,7 @@ MODULE GameMap
        
         if (WinfoDialog(CurrentDialog) == 0) then
             call runTriggers(.FALSE.)
+            elapsedSecBackUp = elapsedTimeClock%getClockTimeAsSec()
             call addPointerByName(playerOnMap, LAYER_PLAYGROUND, playerOnMapName) 
 
             call passer()
@@ -749,6 +751,7 @@ MODULE GameMap
                 call checkPlayerInAreas(LAYER_PLAYGROUND)
                 call checkForClosestUnitToInteractWith(LAYER_PLAYGROUND)
             end select
+
         end if
     end subroutine
     
@@ -1007,6 +1010,9 @@ MODULE GameMap
                 triggerCount = size(triggers(ind)%triggerList, kind=8)
                 if (triggerCount == 0) cycle triggerGroups
         
+                if (any(triggers(ind)%triggerList%typ == TRIGGER_TYPE_NEVER)) &
+                    cycle triggerGroups
+
                 startIndex = 1
                 do while (startIndex <= triggerCount)
                     endIndex = startIndex
@@ -1016,11 +1022,15 @@ MODULE GameMap
                     end do
         
                     do ind2 = startIndex, endIndex
-                        if (triggers(ind)%triggerList(ind2)%typ == TRIGGER_TYPE_STARTMAP) then
+                        select case(triggers(ind)%triggerList(ind2)%typ)
+                        case(TRIGGER_TYPE_STARTMAP) 
                             passed = mapStarted
-                        else
+                        case(TRIGGER_TYPE_NEVER)
+                            cycle triggerGroups
+                        case default
                             passed = checkTrigger(triggers(ind)%triggerList(ind2))
-                        end if
+                        end select
+
                         if (passed) exit
                     end do
         
@@ -1075,6 +1085,25 @@ MODULE GameMap
         r = .FALSE.
 
         select case(t%typ)
+        case(TRIGGER_TYPE_ALWAYS)
+             r = .TRUE.
+        case(TRIGGER_TYPE_NEVER)
+             r = .FALSE.
+        case(TRIGGER_TYPE_EVERY)
+             paramI1 = t%paramList(1)%getAsInt()
+             paramI2 = t%paramList(2)%getAsInt()
+             paramI3 = t%paramList(3)%getAsInt()
+
+             seconds1 = elapsedTimeClock%getClockTimeAsSec()
+             seconds2 = paramI1 * 3600 + paramI2 * 60 + paramI3
+
+            if (seconds2 == 0) then
+                r = .TRUE.
+            else if (seconds2 > 0) then
+                if (seconds1 /= elapsedSecBackUp .AND. seconds1 > 0) then
+                    if (modulo(seconds1, seconds2) == 0) r = .TRUE.
+                end if
+            end if
         case(TRIGGER_TYPE_ELAPSEDTIME)
              paramI1 = t%paramList(1)%getAsInt()
              paramI2 = t%paramList(2)%getAsInt()
@@ -2221,7 +2250,9 @@ MODULE GameMap
               CALL WDialogPutString(IDF_AFTER_FIRST_1   , getWordInCurrentLang("playFirstAction"))
               CALL WDialogPutString(IDF_AFTER_FIRST_2   , getWordInCurrentLang("disable"))
               CALL WDialogPutString(IDF_AFTER_FIRST_3   , getWordInCurrentLang("playSecondaryAction")) 
-        
+              CALL WDialogPutString(ID_UNITClear        , getWordInCurrentLang("clear")) 
+              CALL WDialogPutString(ID_Reset            , getWordInCurrentLang("reset")) 
+
               CALL WDialogPutString(ID_UnitName  , unitName) 
               CALL getNPCbyName(p, unitName, .FALSE.)  
 
@@ -2259,8 +2290,13 @@ MODULE GameMap
                      case (IDD_UNIT_SETTINGS_AREA) 
 
                      case(IDD_UNIT_SETTINGS_NPC)
+                          call hardResetNPC()       
+                     end select 
+                  CASE(ID_RESET)   
+                     select case(dialogNum)
+                     case(IDD_UNIT_SETTINGS_NPC)
                           call resetNPC(p)       
-                     end select     
+                     end select 
                   END SELECT
               end if
         end do   
@@ -2339,14 +2375,18 @@ MODULE GameMap
 
     end subroutine
 
+    subroutine hardResetNPC()
+        call WDialogPutOption(     IDF_PRIMARY_ACTION  , 0)
+        call WDialogPutOption(     IDF_SECONDARY_ACTION, 0)
+        call WDialogPutRadioButton(IDF_AFTER_FIRST_1)
+        call WDialogPutCheckBox(   IDF_Flashing, DISABLED)
+    end subroutine
+
     subroutine resetNPC(p)
         type(NPC), pointer  :: p
 
         if (associated(p) .EQV. .FALSE.) then
-            call WDialogPutOption(     IDF_PRIMARY_ACTION  , 0)
-            call WDialogPutOption(     IDF_SECONDARY_ACTION, 0)
-            call WDialogPutRadioButton(IDF_AFTER_FIRST_1)
-            call WDialogPutCheckBox(   IDF_Flashing, DISABLED)
+            call hardResetNPC()
         else
             call putOnRollDown(IDF_PRIMARY_ACTION  , actionList, p%primaryAction) 
             call putOnRollDown(IDF_SECONDARY_ACTION, actionList, p%secondaryAction) 
@@ -3582,7 +3622,7 @@ MODULE GameMap
 
         call elapsedTimeClock%startClock("Elapsed Time", 0, 0, 0, .FALSE., 0, 0, 0)
 !       call attackClock%startClock("Attack", 0, 0, 0, .TRUE., 0, 0, 0)
-
+        elapsedSecBackUp = 0
         call compile(.FALSE., currentMap%typ)
         call passer()
 

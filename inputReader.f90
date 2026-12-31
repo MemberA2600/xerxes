@@ -508,16 +508,16 @@ MODULE inputReader
     subroutine restoreKeyButtons()
         if (printRoutineNames) call writeOutDebug("restoreKeyButtons")
 
-        buttons(1)  = getValueOfName("LEFT ARROW")
-        buttons(2)  = getValueOfName("RIGHT ARROW")
-        buttons(3)  = getValueOfName("UP ARROW")
-        buttons(4)  = getValueOfName("DOWN ARROW")
-        buttons(5)  = Z'58'                          ! X
-        buttons(6)  = getValueOfName("SHIFT")
-        buttons(7)  = Z'61'                          ! NUM 1
-        buttons(8)  = Z'62'                          ! NUM 2
-        buttons(9)  = Z'63'                          ! NUM 3
-        buttons(10) = getValueOfName("ENTER")        ! ENTER
+        buttons(1)  = getValueOfName("buttonLeftArrow")
+        buttons(2)  = getValueOfName("buttonRightArrow")
+        buttons(3)  = getValueOfName("buttonUpArrow")
+        buttons(4)  = getValueOfName("buttonDownArrow")
+        buttons(5)  = Z'58'  ! X
+        buttons(6)  = getValueOfName("buttonShift")
+        buttons(7)  = Z'61'  ! NUM 1
+        buttons(8)  = Z'62'  ! NUM 2
+        buttons(9)  = Z'63'  ! NUM 3
+        buttons(10) = getValueOfName("buttonEnter")
 
     end subroutine
 

@@ -892,6 +892,19 @@ MODULE sprite7up
         end if
     end subroutine
 
+    function isSpritePozSuitable(s, typ) result(r)
+        logical             :: r
+        type(SpritePoz)     :: s
+        integer(1)          :: typ
+
+        select case(typ)
+        case(TYPE_TRIGGERABLE, TYPE_LOOKER)
+             r = isTypSuitableForObj(s%objectD, typ)
+        case default
+             r = (s%typFlag == typ)
+        end select 
+
+    end function
 
     subroutine getSpritePozNamesByType(list, typ)
          integer(1)                                         :: typ, rc
@@ -910,7 +923,7 @@ MODULE sprite7up
             do i = 1, layerBlocks(b)%nextIndexP, 1
                iP = layerBlocks(b)%pozList(i)%ind  
     
-               if (layerBlocks(b)%pozList(i)%typFlag /= typ) cycle 
+               if (isSpritePozSuitable(layerBlocks(b)%pozList(i), typ) .EQV. .FALSE.) cycle 
     
                if ((layerBlocks(b)%spriteList(ip)%active             .EQV. .TRUE.) .AND. &
                    (associated(layerBlocks(b)%spriteList(ip)%imageF) .EQV. .TRUE.)) then    
@@ -929,7 +942,7 @@ MODULE sprite7up
             do i = 1, layerBlocks(b)%nextIndexP, 1
                iP = layerBlocks(b)%pozList(i)%ind  
     
-               if (layerBlocks(b)%pozList(i)%typFlag /= typ) cycle 
+               if (isSpritePozSuitable(layerBlocks(b)%pozList(i), typ) .EQV. .FALSE.) cycle 
     
                if ((layerBlocks(b)%spriteList(ip)%active             .EQV. .TRUE.) .AND. &
                    (associated(layerBlocks(b)%spriteList(ip)%imageF) .EQV. .TRUE.)) then    

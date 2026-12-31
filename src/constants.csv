@@ -1,0 +1,15 @@
+Group;Key;Value
+dirs;LEFT;1
+dirs;RIGHT;3
+dirs;MIDDLE;2
+colors;RED;2
+colors;BLUE;5
+colors;GREEN;8
+colors;YELLOW;11
+colors;BLACK;14
+colors;WHITE;17
+colors;PINK;22
+colors;TEAL;25
+textSpeed;FAST;1
+textSpeed;NORMAL;2
+textSpeed;SLOW;4
