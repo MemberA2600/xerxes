@@ -34,7 +34,7 @@ MODULE GameMap
     logical, parameter                                 :: printRoutineNames = .FALSE.                                                  
     logical                                            :: canKill = .FALSE., ADDERLOOP = .FALSE., MAPLOOP = .FALSE.
     character(NAME_MAX_LEN), dimension(:), allocatable :: baseFloorList, floorList, musicList, decoList, &
-                                                          baseUnitList, playerList 
+                                                          baseUnitList, playerList, actionList 
     character(NAME_MAX_LEN), dimension(4), parameter   :: weatherNamesKeys = (/ & 
                                                        "dayNorm", "nightNorm", "dayRain","nightRain" /) 
     character(NAME_MAX_LEN), dimension(4)              :: weatherNames
@@ -129,6 +129,16 @@ MODULE GameMap
     logical                 :: waiting = .FALSE.
     integer(8)              :: waitingTriggerGRPNum = 0, waitingActionListNum = 0, waitingAction = 0
     character(NAME_MAX_LEN) :: waitingAreaAction = ""
+
+    TYPE NPC
+        character(NAME_MAX_LEN) :: name, primaryAction, secondaryAction
+        integer                 :: mode
+        logical                 :: first, flashing
+    END TYPE
+
+    type(NPC), dimension(:), allocatable, target :: npcList
+
+    integer(1), parameter       :: NPC_AFTER_FIRST = 1, NPC_AFTER_DISABLE = 2, NPC_AFTER_SECONDARY = 3
 
     contains
 !
@@ -265,11 +275,13 @@ MODULE GameMap
         !call displayDebugNumTxt("Y: ", y)
         !call displayDebugNumTxt("Size: ", layerBlocks(LAYER_PLAYGROUND)%NextIndexP)
 
-        if (obj%objType == TYPE_AREA) then
+        select case(obj%objType)
+        case (TYPE_AREA) 
             !call displayDebug(n // " " // returnSpriteName(n))
             call changeAllSpritesTo(n, objName, returnSpriteName(n), LAYER_PLAYGROUND)
-        end if
-
+        case(TYPE_NPC_1, TYPE_NPC_2)
+            call addOrUpdateNPCList(n, NPC_AFTER_SECONDARY, 1, "", "", "")
+        end select
 
     end subroutine
 
@@ -746,6 +758,8 @@ MODULE GameMap
         integer(8)               :: ind
         integer(4)               :: x1, x2, y1, y2
         type(SpritePoz), pointer :: that, closest
+        type(NPC)      , pointer :: p1
+        logical                  :: flash
 
         if (printRoutineNames) call writeOutDebug("checkForClosestUnitToInteractWith")
         if (waiting) return
@@ -769,6 +783,10 @@ MODULE GameMap
            
            if (that%typFlag /= TYPE_NPC_1 .AND. that%typFlag /= TYPE_NPC_2) cycle 
             
+           if (that%typFlag == TYPE_NPC_1 .OR. that%typFlag == TYPE_NPC_2) then
+               if (getActionForNPC(that%name) == "") cycle 
+           end if  
+
            call calculateHBXY(playerOnMap, x1, y1, layerblocks(b)%spriteList(playerOnMap%ind)%w, &
                                                    layerblocks(b)%spriteList(playerOnMap%ind)%h)
 
@@ -787,7 +805,16 @@ MODULE GameMap
            if (layerblocks(b)%spriteList(closest%ind)%tempFilter          == -1 .AND. & 
                layerblocks(b)%spriteList(closest%ind)%tempFilterCountDown ==  0       &
                ) then  
-               call layerblocks(b)%spriteList(closest%ind)%addTempFilter(FILTER_GREEN, 6)
+
+               flash = .TRUE. 
+
+               select case(closest%typFlag) 
+               case(TYPE_NPC_1, TYPE_NPC_2)  
+                    CALL getNPCbyName(p1, closest%name, .TRUE.)  
+                    flash = p1%flashing 
+               end select 
+
+               if (flash) call layerblocks(b)%spriteList(closest%ind)%addTempFilter(FILTER_GREEN, 10, 45)
            end if 
        end if 
 
@@ -1654,10 +1681,15 @@ MODULE GameMap
                                             LAYER_FOREGROUND, .FALSE., 1)
                         call buffer2Real()
                         if (deleted()) then
-                            if (autoSpawnerName == selectedUnit%name) then
-                                autoSpawnerName = ""  
-                                spawnPlayerName = ""                      
-                            end if 
+                            select case(selectedUnit%objectD%objType)
+                            case(TYPE_PLAYER_SPAWNER) 
+                                if (autoSpawnerName == selectedUnit%name) then
+                                    autoSpawnerName = ""  
+                                    spawnPlayerName = ""                      
+                                end if 
+                            case(TYPE_NPC_1, TYPE_NPC_2) 
+                                call deleteNPCFromList(selectedUnit%name)
+                            end select
 
                             call selectedUnit%killMe(.TRUE.)
                             nullify(selectedUnit)
@@ -1675,8 +1707,8 @@ MODULE GameMap
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_P_SPAWNER) 
                                  case(TYPE_AREA)   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_AREA) 
-                                 case(TYPE_NPC_1)   
-                                 case(TYPE_NPC_2)   
+                                 case(TYPE_NPC_1, TYPE_NPC_2)   
+                                      call getUnitNameDialog(IDD_UNIT_SETTINGS_NPC)  
                                  case default   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_NAME_ONLY)  
                                  end select   
@@ -2030,12 +2062,13 @@ MODULE GameMap
 
     subroutine getUnitNameDialog(dialogNum) 
         TYPE(WIN_MESSAGE)                                  :: MESSAGE
-        character(NAME_MAX_LEN)                            :: unitName
+        character(NAME_MAX_LEN)                            :: unitName, newName, prim, sec
         integer                                            :: dialogNum, num
         integer(1)                                         :: rc
-        integer(4)                                         :: bigNum
+        integer(4)                                         :: bigNum, radio, checkbox, primary, secondary
         type(Area)      , pointer                          :: areaP
         type(objectData), pointer                          :: objectP 
+        type(NPC)       , pointer                          :: p
 
         if (printRoutineNames) call writeOutDebug("getUnitNameDialog")
 
@@ -2086,6 +2119,24 @@ MODULE GameMap
                    end if 
                 end do
              end if
+        case (IDD_UNIT_SETTINGS_NPC)
+              CALL WDialogPutString(IDF_PRIMARY_ACTION_L, getWordInCurrentLang("primaryAction")) 
+              CALL WDialogPutString(IDF_AFTER_FIRST_L   , getWordInCurrentLang("afterPrimaryAction")) 
+              CALL WDialogPutString(IDF_AFTER_FIRST_1   , getWordInCurrentLang("playFirstAction"))
+              CALL WDialogPutString(IDF_AFTER_FIRST_2   , getWordInCurrentLang("disable"))
+              CALL WDialogPutString(IDF_AFTER_FIRST_3   , getWordInCurrentLang("playSecondaryAction")) 
+        
+              CALL WDialogPutString(ID_UnitName  , unitName) 
+              CALL getNPCbyName(p, unitName, .FALSE.)  
+
+              call getAllActionNames(actionList)  
+
+              if (allocated(actionList)) then
+                  call wDialogPutMenu(IDF_PRIMARY_ACTION  , actionList, size(actionList), 0)  
+                  call wDialogPutMenu(IDF_SECONDARY_ACTION, actionList, size(actionList), 0)  
+              end if  
+              call resetNPC(p)       
+
         case default
               CALL WDialogPutString(ID_UnitName  , unitName) 
         end select     
@@ -2111,6 +2162,8 @@ MODULE GameMap
                           call WDialogPutOption(IDF_AUTOSPAWN, 0) 
                      case (IDD_UNIT_SETTINGS_AREA) 
 
+                     case(IDD_UNIT_SETTINGS_NPC)
+                          call resetNPC(p)       
                      end select     
                   END SELECT
               end if
@@ -2148,6 +2201,39 @@ MODULE GameMap
 
               selectedUnit%name = unitNameList(bigNum)  
 
+        case (IDD_UNIT_SETTINGS_NPC)
+              CALL WDialogGetString(ID_UnitName, unitName)
+              selectedUnit%name = unitName 
+            
+              if (associated(p)) then  
+                  if (unitName /= p%name) then
+                      newName  = unitName
+                      unitName = p%name
+                  else
+                      newName  = ""   
+                  end if    
+              else
+                  newName  = ""   
+              end if  
+              call WDialogGetRadioButton(IDF_AFTER_FIRST_1   , radio    )
+              call WDialogGetCheckBox(   IDF_Flashing        , checkBox )
+              call WDialogGetMenu(       IDF_PRIMARY_ACTION  , primary  )
+              call WDialogGetMenu(       IDF_SECONDARY_ACTION, secondary)
+
+              if (primary > 0) then
+                  prim = actionList(primary)
+              else
+                  prim = ""
+              end if
+
+              if (secondary> 0) then
+                  sec = actionList(secondary)
+              else
+                  sec = ""
+              end if          
+
+              call addOrUpdateNPCList(unitName, radio, checkBox, prim, sec, newName)                
+
         case default
               CALL WDialogGetString(ID_UnitName, unitName)
               selectedUnit%name = unitName 
@@ -2157,12 +2243,87 @@ MODULE GameMap
 
     end subroutine
 
+    subroutine resetNPC(p)
+        type(NPC), pointer  :: p
+
+        if (associated(p) .EQV. .FALSE.) then
+            call WDialogPutOption(     IDF_PRIMARY_ACTION  , 0)
+            call WDialogPutOption(     IDF_SECONDARY_ACTION, 0)
+            call WDialogPutRadioButton(IDF_AFTER_FIRST_1)
+            call WDialogPutCheckBox(   IDF_Flashing, DISABLED)
+        else
+            call putOnRollDown(IDF_PRIMARY_ACTION  , actionList, p%primaryAction) 
+            call putOnRollDown(IDF_SECONDARY_ACTION, actionList, p%secondaryAction) 
+
+            if (p%flashing) then
+                call WDialogPutCheckBox(IDF_Flashing, ENABLED)
+            else
+                call WDialogPutCheckBox(IDF_Flashing, DISABLED)
+            end if
+
+            call WDialogPutRadioButton(IDF_AFTER_FIRST_1 - 1 + p%mode)
+        end if
+
+        call setNPCFields()
+
+    end subroutine
+
+    subroutine setNPCFields()
+        integer          :: option, primary, newState
+
+        call WDialogGetMenu(IDF_PRIMARY_ACTION, primary)
+
+        if (primary == NOTHING_SELECTED) then
+            call WDialogPutOption( IDF_SECONDARY_ACTION, 0) 
+            call WDialogFieldState(IDF_SECONDARY_ACTION, DISABLED)
+            call WDialogPutCheckBox(IDF_Flashing, DISABLED)
+            newState = DISABLED    
+        else
+            call WDialogGetRadioButton(IDF_AFTER_FIRST_1, option)
+            newState = ENABLED
+
+            if (option == NPC_AFTER_SECONDARY) then
+                call WDialogFieldState(IDF_SECONDARY_ACTION, ENABLED)
+            else
+                call WDialogFieldState(IDF_SECONDARY_ACTION, DISABLED)
+                call WDialogPutOption(IDF_SECONDARY_ACTION, 0)
+            end if
+
+        end if
+
+        call WDialogFieldState(IDF_AFTER_FIRST_1, newState)
+        call WDialogFieldState(IDF_AFTER_FIRST_2, newState)
+        call WDialogFieldState(IDF_AFTER_FIRST_3, newState)
+        call WDialogFieldState(IDF_FLASHING     , newState)
+
+    end subroutine
+
+    subroutine putOnRollDown(rollDown, list, c)
+        character(*)                                       :: c
+        character(NAME_MAX_LEN), dimension(:), allocatable :: list
+        integer                                            :: rollDown
+        integer(4)                                         :: num
+   
+        if (allocated(list) .AND. c /= "") then
+            do num = 1, size(list)
+                if (list(num) == c) then
+                    call WDialogPutOption(rollDown, num)
+                    return
+                end if
+            end do
+        end if
+    
+        call WDialogPutOption(rollDown, 0)
+
+    end subroutine
+
     function isItaUnitSettingsDialog() result(r)
         logical :: r
         if (printRoutineNames) call writeOutDebug("isItaUnitSettingsDialog")
 
         r = (WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_NAME_ONLY          .OR. & 
-             WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_AREA               .OR. &                 
+             WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_AREA               .OR. &      
+             WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_NPC                .OR. &                 
              WinfoDialog(CurrentDialog) == IDD_UNIT_SETTINGS_P_SPAWNER )
    
     end function    
@@ -2199,6 +2360,11 @@ MODULE GameMap
                         call WDialogFieldState(ID_UnitOK, DISABLED)  
                     end if
                 end if
+
+                select case(WinfoDialog(CurrentDialog))
+                case(IDD_UNIT_SETTINGS_NPC)
+                     call setNPCFields()
+                end select
             end if
 
         end if 
@@ -2701,11 +2867,151 @@ MODULE GameMap
 
         end if 
 
+        if (allocated(npcList)) then
+            deallocate(npcList, stat = rc)
+            if (rc /= 0) call displayDebug("Failed to deallocate NPC List!")
+        end if
+
         call removeTriggersAndActions()
 
     end subroutine 
 
-     subroutine addToFollowers(n)
+    subroutine addOrUpdateNPCList(name, mode, flash, primary, secondary, newName)
+        character(*)                         :: name, primary, secondary, newName
+        integer                              :: mode, flash
+        type(NPC), pointer                   :: p
+        integer                              :: rc
+        type(NPC), dimension(:), allocatable :: tempList
+        if (printRoutineNames) call writeOutDebug("addOrUpdateNPCList")
+
+        call getNPCbyName(p, name, .FALSE.)
+    
+        if (.not. associated(p)) then
+    
+            if (.not. allocated(npcList)) then
+                allocate(npcList(1), stat = rc)
+            else
+                allocate(tempList(size(npcList) + 1), stat = rc)
+    
+                if (rc == 0) then
+                    tempList(1:size(npcList)) = npcList
+                    call move_alloc(tempList, npcList)
+                end if
+            end if
+    
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate NPC List!")
+                return
+            end if
+    
+            p => npcList(size(npcList))
+    
+        end if
+        if (newName == "") then
+            p%name      = name
+        else
+            p%name      = newName
+        end if
+
+        p%flashing      = (flash /= 0)
+        p%mode          = mode
+        p%primaryAction = primary
+        p%first         = .TRUE.
+    
+        if (mode == NPC_AFTER_SECONDARY) then
+            p%secondaryAction = secondary
+        else
+            p%secondaryAction = ""
+        end if
+    
+    end subroutine
+
+    function getActionForNPC(name) result(r)
+        character(*)                :: name
+        character(NAME_MAX_LEN)     :: r
+        type(NPC), pointer          :: p
+
+        if (printRoutineNames) call writeOutDebug("getActionForNPC")
+
+        r = ""
+        call getNPCbyName(p, name, .TRUE.)
+
+        if (associated(p) .EQV. .FALSE.) return
+
+        if (p%first) then
+            r = p%primaryAction
+        else
+            select case(p%mode)
+            case(NPC_AFTER_FIRST)
+                r = p%primaryAction
+            case(NPC_AFTER_DISABLE)
+                r = ""
+            case(NPC_AFTER_SECONDARY)
+                r = p%secondaryAction
+            end select
+
+        end if
+
+    end function
+
+    subroutine deleteNPCFromList(name)
+        character(*)                         :: name
+        integer(8)                           :: ind, n
+        type(NPC), dimension(:), allocatable :: tempList
+        integer                              :: rc
+        if (printRoutineNames) call writeOutDebug("deleteNPCFromList")
+    
+        if (.not. allocated(npcList)) return
+    
+        n = size(npcList)
+    
+        do ind = 1, n
+    
+            if (npcList(ind)%name /= name) cycle
+    
+            allocate(tempList(n - 1), stat = rc)
+    
+            if (rc /= 0) then
+                call displayDebug("Failed to allocate temp NPC List!")
+                return
+            end if
+    
+            tempList(1:ind-1) = npcList(1:ind-1)
+            tempList(ind:n-1) = npcList(ind+1:n)
+    
+            call move_alloc(tempList, npcList)
+    
+            return
+    
+        end do
+    
+    end subroutine
+
+    subroutine getNPCbyName(p, name, must)
+        character(*)        :: name
+        integer(8)          :: ind        
+        type(NPC), pointer  :: p
+        logical             :: must
+
+        if (printRoutineNames) call writeOutDebug("getNPCbyName")
+
+        nullify(p)
+
+        if (allocated(npcList) .EQV. .FALSE.) return
+
+        do ind = 1, size(npcList), 1
+           if (npcList(ind)%name == name) then 
+               p => npcList(ind)
+               return 
+           end if  
+        end do
+
+        if (must) call displayDebug("Couldn't find NPC " // trim(name) // " for Add/Update!!")
+
+    end subroutine
+
+
+    subroutine addToFollowers(n)
         character(*), intent(in) :: n
         character(NAME_MAX_LEN), allocatable :: tempFollowers(:)
         integer(4), allocatable :: tempSteps(:, :)

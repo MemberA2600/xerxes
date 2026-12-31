@@ -32,9 +32,9 @@ MODULE sprite7up
     logical, parameter            :: printRoutineNames = .FALSE.                                                  
 
     type SpriteObj 
-         integer(2)               :: w, h, spriteI
+         integer(2)               :: w, h, spriteI, tempFilterCountDown
          type(imageFile), pointer :: imageF => null()      
-         integer(1)               :: filter, bufferNum, tempFilter, tempFilterCountDown  
+         integer(1)               :: filter, bufferNum, tempFilter, tempfilterDelay  
          integer(4)               :: ind
          logical                  :: active, unique, flashing
          type(counterTimer)       :: timer, tempFilterTimer
@@ -91,7 +91,7 @@ MODULE sprite7up
                 (/ 0, 1, 2, 2, 1 , 0/)                            
 
     integer(1)                                  :: defaultFilter = NO_FILTER
-    integer(1), parameter                       :: FILTER_WAIT = 45
+    !integer(1), parameter                       :: FILTER_WAIT = 45
 
     contains
 
@@ -543,15 +543,16 @@ MODULE sprite7up
     !   SpriteObj Things
     !
 
-    subroutine addTempFilter(this, f, t)
+    subroutine addTempFilter(this, f, delay, coolDown)
         class(SpriteObj)        :: this
-        integer(1)              :: f, t
+        integer(1)              :: f, delay, coolDown
         if (printRoutineNames) call writeOutDebug("addTempFilter")
         
         if (this%tempFilter == -1 .OR. this%tempFilter /= f) then
+            this%tempFilterDelay    = delay
             this%tempFilter = f
-            this%tempFilterCountDown = t + FILTER_WAIT
-            call this%tempFilterTimer%timerStart(PERFECT_WAIT * 10)
+            this%tempFilterCountDown = size(tempFilterValueChangers) + coolDown
+            call this%tempFilterTimer%timerStart(PERFECT_WAIT * 8)
         end if
 
     end subroutine       
@@ -573,8 +574,7 @@ MODULE sprite7up
             if (this%tempFilterCountDown <= 0) then
                 this%tempFilter = -1
             else
-                c = this%tempFilterCountDown - 10
-
+                c = this%tempFilterCountDown - this%tempFilterDelay
                 if (c > 0 .AND. c <= size(tempFilterValueChangers)) then
                     filter = this%tempFilter + &
                     tempFilterValueChangers(c)
@@ -733,8 +733,8 @@ MODULE sprite7up
     !   BlockMap Stuff
     !
 
-    subroutine addTempFiltertoAllByName(b, n, f, t)
-        integer(1)                           :: f, t, b
+    subroutine addTempFiltertoAllByName(b, n, f, delay, coolDown)
+        integer(1)                           :: f, b, delay, coolDown
         character(*)                         :: n
         integer                              :: ind, rc        
 
@@ -745,7 +745,7 @@ MODULE sprite7up
         call getAllIndByName(b, n, l)
 
         do ind = 1, size(l, 1), 1
-           call layerBlocks(b)%spriteList(l(ind, 2))%addTempFilter(f, t) 
+           call layerBlocks(b)%spriteList(l(ind, 2))%addTempFilter(f, delay, coolDown) 
         end do
 
         deallocate(l, stat = RC)
@@ -753,8 +753,8 @@ MODULE sprite7up
 
     end subroutine  
 
-    subroutine addTempFiltertoAllByType(b, typ, f, t)
-        integer(1)                           :: f, t, b
+    subroutine addTempFiltertoAllByType(b, typ, f, delay, coolDown)
+        integer(1)                           :: f, b, delay, coolDown
         integer                              :: typ
         integer                              :: ind, rc        
 
@@ -763,7 +763,7 @@ MODULE sprite7up
 
         call getAllIndByType(b, typ, l)
         do ind = 1, size(l, 1), 1
-           call layerBlocks(b)%spriteList(l(ind, 2))%addTempFilter(f, t) 
+           call layerBlocks(b)%spriteList(l(ind, 2))%addTempFilter(f, delay, coolDown) 
         end do
 
         deallocate(l, stat = RC)

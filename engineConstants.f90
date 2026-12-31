@@ -119,10 +119,6 @@ MODULE engineConstants
                                         FILTER_TEAL1        = 26, &
                                         FILTER_TEAL2        = 27
 
-    integer(1), parameter            :: FILTER_TIME_1       = 1,  &
-                                        FILTER_TIME_2       = 6,  &
-                                        FILTER_MULTI        = 1 
-
     integer(1), parameter            :: TYPE_EMPTY              = 0   ,&
                                         TYPE_FLOOR              = 1   ,&
                                         TYPE_PLAYER_MAP         = 2   ,&

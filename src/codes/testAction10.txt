@@ -38,6 +38,7 @@
       2,TextChiakiNorm),
  wait(0,0,2), 
  rain,
+ wait(0,0,1),
  ava(1, Xerxes, XXHealerSpeak, Forest, XXHealerBlink), 	
  text(Now it's raining...|Our creator really hates us...,
       X,
