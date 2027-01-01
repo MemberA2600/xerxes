@@ -23,5 +23,8 @@ haarp;3;1;null;null;null;null;null;null;null;null;null;null
 always;7;0;null;null;null;null;null;null;null;null;null;null
 never;7;0;null;null;null;null;null;null;null;null;null;null
 every;7;0;int;int;int;null;null;null;null;null;null;null
-flash;7;1;triggerable;int;int;int;null;null;null;2|colors;null;null
+flash;7;1;triggerable;int;null;null;null;null;null;2|colors;null;null
 lookAt;1;1;looker;triggerable;null;null;null;null;null;null;null;null
+distance;1;0;triggerable;triggerable;compare;int;null;null;null;null;null;null
+pressed;7;0;int;null;null;null;null;null;null;1|buttons;null;null
+look;1;1;triggerable;char;null;null;null;null;null;null;null;null

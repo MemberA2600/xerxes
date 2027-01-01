@@ -30,7 +30,8 @@ MODULE TriggerAction
     logical, parameter                                       :: printRoutineNames = .FALSE.                                                  
     character(:), allocatable, target                        :: actionText, triggerText
 
-    integer(1), parameter                                    :: GROUP_DIRS = 1, GROUP_COLORS = 2, GROUP_TEXTSPEED = 3
+    integer(1), parameter                                    :: GROUP_DIRS = 1, GROUP_COLORS = 2, GROUP_TEXTSPEED = 3, &
+                                                                GROUP_BUTTONS = 4 
 
     type keyValue
         character(:), allocatable :: key
@@ -1228,6 +1229,10 @@ MODULE TriggerAction
                      tempTrigger%typ = TRIGGER_TYPE_NEVER
                case("every")
                      tempTrigger%typ = TRIGGER_TYPE_EVERY
+               case("distance")
+                     tempTrigger%typ = TRIGGER_TYPE_DISTANCE
+               case("pressed")
+                     tempTrigger%typ = TRIGGER_TYPE_PRESS
                end select     
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -1324,6 +1329,8 @@ MODULE TriggerAction
                      tempAction%typ = ACTION_TYPE_FLASH
                case("lookAt")
                      tempAction%typ = ACTION_TYPE_LOOKAT
+               case("look")
+                     tempAction%typ = ACTION_TYPE_LOOK
                end select    
 
                if (allocated(commandList(ind)%paramTypes)) then
@@ -2535,7 +2542,9 @@ MODULE TriggerAction
                     case("colors")
                         commandList(ind)%constantBindings(bindNum) = GROUP_COLORS
                     case("textSpeed")
-                        commandList(ind)%constantBindings(bindNum) = GROUP_TEXTSPEED                
+                        commandList(ind)%constantBindings(bindNum) = GROUP_TEXTSPEED  
+                    case("buttons")
+                        commandList(ind)%constantBindings(bindNum) = GROUP_BUTTONS                
                     case default
                         call displayDebug("Unknown constant group: " // trim(bindName))
                         return

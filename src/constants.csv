@@ -13,3 +13,17 @@ colors;TEAL;25
 textSpeed;FAST;1
 textSpeed;NORMAL;2
 textSpeed;SLOW;4
+buttons;LEFT;1
+buttons;RIGHT;2
+buttons;UP;3
+buttons;DOWN;4
+buttons;ATTACK;5
+buttons;FIRE;5
+buttons;CHARGE;6
+buttons;SPELL1;7
+buttons;SPELL2;8
+buttons;SPELL3;9
+buttons;SPELL-1;7
+buttons;SPELL-2;8
+buttons;SPELL-3;9
+buttons;MENU;10

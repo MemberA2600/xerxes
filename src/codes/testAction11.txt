@@ -43,7 +43,7 @@
  !
 
  name(testingNewShit),
- flash(XerxesHealerMap, GREEN, 0, 0),
- flash(ChiakiNormMapF, RED, 10, 0),
  lookAt(XerxesHealerMap, ChiakiNormMapF),
- lookAt(ChiakiNormMapF, XerxesHealerMap)!
+ lookAt(ChiakiNormMapF, XerxesHealerMap),
+ flash(XerxesHealerMap, GREEN),
+ flash(ChiakiNormMapF, RED)!

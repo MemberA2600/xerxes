@@ -1072,19 +1072,28 @@ MODULE GameMap
     function checkTrigger(t) result(r)
         logical                   :: r 
         type(trigger)             :: t
-        character(:), allocatable :: paramC1, paramC2, paramC3
-        integer(2)                :: paramI1, paramI2, paramI3
+        character(:), allocatable :: paramC1, paramC2, paramC3, paramC4, paramC5
+        integer(2)                :: paramI1, paramI2, paramI3, paramI4, paramI5
         integer(1), dimension(3)  :: typs
         integer(1)                :: checkType, typ1, typ2, rc
         type(area), pointer       :: area
-    
-        integer(8)                :: seconds1, seconds2        
+        integer(4)                :: x1, y1, x2, y2
+        integer(8)                :: seconds1, seconds2, dist, distLimit        
+        type(spritePoz), pointer  :: p1, p2        
+        type(spritePoz)           :: dummy1, dummy2
+
 
         if (printRoutineNames) call writeOutDebug("checkTrigger")
 
         r = .FALSE.
 
         select case(t%typ)
+        case(TRIGGER_TYPE_PRESS)
+             paramI1 = t%paramList(1)%getAsInt()
+
+            if (paramI1 >= PRESS_LEFT .AND. paramI1 <= PRESS_MENU) then
+                r = getInGameControl(paramI1)
+            end if
         case(TRIGGER_TYPE_ALWAYS)
              r = .TRUE.
         case(TRIGGER_TYPE_NEVER)
@@ -1126,6 +1135,58 @@ MODULE GameMap
              end if
 
              deallocate(paramC1, stat = rc) 
+
+        case(TRIGGER_TYPE_DISTANCE)
+             paramC1 = t%paramList(1)%getAsChar()
+             paramC2 = t%paramList(2)%getAsChar()
+             paramC3 = t%paramList(3)%getAsChar()
+             paramI4 = t%paramList(4)%getAsInt()
+        
+             nullify(p1)
+             nullify(p2)
+        
+             call addPointerByName(p1, LAYER_PLAYGROUND, paramC1)
+             call addPointerByName(p2, LAYER_PLAYGROUND, paramC2)
+        
+             if (associated(p1) .AND. associated(p2) .AND. paramI4 >= 0) then
+        
+                 dummy1 = p1
+                 dummy2 = p2
+        
+                 call setHitBox(dummy1, &
+                     layerBlocks(p1%bufferNum)%spriteList(p1%ind)%w, &
+                     layerBlocks(p1%bufferNum)%spriteList(p1%ind)%h, &
+                     .TRUE.)
+        
+                 call setHitBox(dummy2, &
+                     layerBlocks(p2%bufferNum)%spriteList(p2%ind)%w, &
+                     layerBlocks(p2%bufferNum)%spriteList(p2%ind)%h, &
+                     .TRUE.)
+        
+                 call dummy1%getHitBoxCenter(x1, y1)
+                 call dummy2%getHitBoxCenter(x2, y2)
+        
+                 dist = (int(x2, 8) - x1)**2 + &
+                        (int(y2, 8) - y1)**2
+        
+                 distLimit = int(paramI4, 8)**2
+        
+                 select case(paramC3)
+                 case(equal)
+                      r = (dist == distLimit)
+                 case(notEqual)
+                      r = (dist /= distLimit)
+                 case(largerThan)
+                      r = (dist >  distLimit)
+                 case(largerOrEqual)
+                      r = (dist >= distLimit)
+                 case(smallerThan)
+                      r = (dist <  distLimit)
+                 case(smallerOrEqual)
+                      r = (dist <= distLimit)
+                 end select
+             end if
+
         case(TRIGGER_TYPE_IFVALUE)
              paramC1 = t%paramList(1)%getAsChar()
              paramC2 = t%paramList(2)%getAsChar()
@@ -1234,7 +1295,8 @@ MODULE GameMap
         integer(2), dimension(3)  :: typs, typs3
         integer(1)                :: rc   
         logical                   :: oneMapOnly, skip 
-        
+        type(spritePoz), pointer  :: p1, p2        
+
         if (printRoutineNames) call writeOutDebug("actionName")
 
         do ind     = 1, size(actions), 1
@@ -1252,6 +1314,51 @@ MODULE GameMap
 
            do ind2 = startInd, size(actions(ind)%actionList), 1  
               select case(actions(ind)%actionList(ind2)%typ)
+              case(ACTION_TYPE_FLASH)
+                  paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
+                  paramI2 = actions(ind)%actionList(ind2)%paramList(2)%getAsInt()
+
+                  call addPointerByName(p1, LAYER_PLAYGROUND, paramC1)
+
+                  if (associated(p1)) &
+                  call layerBlocks(LAYER_PLAYGROUND)%spriteList(p1%ind)%addTempFilter(paramI2, 0, 0)  
+
+                  deallocate(paramC1, stat = rc) 
+
+              case(ACTION_TYPE_LOOK)
+                  paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
+                  paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()
+              
+                  nullify(p1)
+                  call addPointerByName(p1, LAYER_PLAYGROUND, paramC1)
+                
+                  if (associated(p1) .AND. any(paramC2 == directions)) then
+               
+                      call p1%changeSprite( &
+                           p1%objectD%getSprite("stand" // trim(paramC2)))
+                
+                      call p1%idleCounter%timerRestart()
+                
+                      if (p1%typFlag == TYPE_PLAYER_MAP) lastDir = paramC2
+                
+                  end if
+                
+                  deallocate(paramC1, stat = rc)
+                  deallocate(paramC2, stat = rc)
+
+              case(ACTION_TYPE_LOOKAT)
+                  paramC1 = actions(ind)%actionList(ind2)%paramList(1)%getAsChar()
+                  paramC2 = actions(ind)%actionList(ind2)%paramList(2)%getAsChar()
+
+                  call addPointerByName(p1, LAYER_PLAYGROUND, paramC1)
+                  call addPointerByName(p2, LAYER_PLAYGROUND, paramC2)  
+
+                  if (associated(p1) .AND. associated(p2)) then
+                     call makeUnitFacing(p1, p2)  
+                  end if
+
+                  deallocate(paramC1, stat = rc) 
+                  deallocate(paramC2, stat = rc) 
               case(ACTION_TYPE_NIGHT)
                   paramI1 = actions(ind)%actionList(ind2)%paramList(1)%getAsInt()
             

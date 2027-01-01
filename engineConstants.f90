@@ -198,7 +198,7 @@ MODULE engineConstants
     integer(1), parameter :: ALIGN_CENTER  = 1, ALIGN_BOTTOM = 2
     integer(1), parameter :: FOLLOWER_STEP = 12
     integer(1), parameter :: NUMBER_OF_STATEMENTPARAMS  = 7
-    integer(1), parameter :: NUMBER_OF_CONSTANTBINDINGS = 3, NUMBER_OF_CONSTANTGROUPS = 3
+    integer(1), parameter :: NUMBER_OF_CONSTANTBINDINGS = 3, NUMBER_OF_CONSTANTGROUPS = 4
 
     integer(1), parameter :: FALSE = 0, TRUE = 1
     integer(1), parameter :: VAR_NULL = 0, VAR_INT = 1, VAR_CHAR = 2
@@ -210,6 +210,8 @@ MODULE engineConstants
                              TRIGGER_TYPE_ALWAYS      = 5  ,&
                              TRIGGER_TYPE_NEVER       = 6  ,&
                              TRIGGER_TYPE_EVERY       = 7  ,&
+                             TRIGGER_TYPE_DISTANCE    = 8  ,&
+                             TRIGGER_TYPE_PRESS       = 9  ,&
                               ACTION_TYPE_CALL        = 1  ,&
                               ACTION_TYPE_NAME        = 2  ,& 
                               ACTION_TYPE_SPAWNPLAYER = 3  ,& 
@@ -228,6 +230,7 @@ MODULE engineConstants
                               ACTION_TYPE_CLEARW      = 16 ,&
                               ACTION_TYPE_FLASH       = 17 ,&
                               ACTION_TYPE_LOOKAT      = 18 ,&
+                              ACTION_TYPE_LOOK        = 19 ,&
 
                               ACTION_TYPE_DEBUG       = -128     
 
