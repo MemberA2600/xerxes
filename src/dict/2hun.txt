@@ -211,3 +211,4 @@ playFirstAction => Ismét az Elsõdleges Esemény Lejátszása
 disable => Deaktiválás
 playSecondaryAction => Másodlagos Esemény Lejátszása
 flashing => Villódzás
+paramsNotCompatible => A Paraméterek nem kompatiblisek

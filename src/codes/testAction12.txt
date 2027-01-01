@@ -1,0 +1,51 @@
+#                 #
+#  Testing Action #
+#                 #
+  name(spawnUnits),
+  spawnPlayer(XerxesHealerMap,PlayerSpawner001),
+  addFollower(ChiakiNormMapF),
+  setValue(oldManSpoken,F,T)! 
+ 
+  name(oldMan),
+  ava(LEFT, Xerxes, XXHealerSpeak, Forest, XXHealerBlink), 	
+  text(Look! A poorly drawn old man!|Maybe he gives us some side-quests!,
+       X,
+       X,
+       NORMAL,TextXerxes)	
+ !
+
+ name(oldManSpeak1),
+ ava(LEFT, Xerxes, XXHealerBlink  , Forest, XXHealerBlink), 
+ ava(RIGHT, Chiaki, ChiakiNormBlink, Forest, ChiakiNormBlink), 
+ ava(MIDDLE, Einstein, OldManNPCSpeak, Forest, OldManNPCBlink), 
+ text(E = MC2!!,
+      X,
+      X,
+      NORMAL,TextOld),
+  ava(RIGHT, Chiaki, ChiakiNormSpeak, Forest, ChiakiNormBlink),
+  text(I think he would give us no side-quests\,|but headaches!,
+       X,
+       X,
+       NORMAL,TextChiakiNorm),
+  setValue(oldManSpoken,T,T)
+ !
+ name(oldManSpeak2),
+ ava(LEFT, Xerxes, XXHealerBlink  , Forest, XXHealerBlink), 
+ ava(RIGHT, Chiaki, ChiakiNormBlink, Forest, ChiakiNormBlink), 
+ ava(MIDDLE, Einstein, OldManNPCSpeak, Forest, OldManNPCBlink), 
+ text(I have nothing else to say!,
+      X,
+      X,
+      NORMAL,TextOld),
+ ava(LEFT, Xerxes, XXHealerSpeak, Forest, XXHealerBlink),
+ text(Thank God!,
+      X,
+      X,
+      NORMAL,TextXerxes)
+ !
+
+ name(oldManLook),
+ lookAt(Einstein,XerxesHealerMap)!
+
+ name(oldManFlash),
+ flash(Einstein,GREEN)!

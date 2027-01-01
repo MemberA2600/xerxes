@@ -10,3 +10,10 @@
  never?
  call(testingNewShit),
  deactivate!
+
+ distance(XerxesHealerMap,Einstein,"<=" 120)?
+ call(oldManLook)!	
+
+ distance(XerxesHealerMap,Einstein,"<=" 80),
+ every(0,0,3)?
+ call(oldManFlash)!

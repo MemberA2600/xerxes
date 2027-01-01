@@ -211,3 +211,4 @@ playFirstAction => Play First Action Again
 disable => Disable
 playSecondaryAction => Play Secondary Action
 flashing => Flashing
+paramsNotCompatible => Params are Not Compatible

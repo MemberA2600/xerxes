@@ -134,12 +134,13 @@ MODULE GameMap
     TYPE NPC
         character(NAME_MAX_LEN) :: name, primaryAction, secondaryAction
         integer(1)              :: mode
-        logical                 :: first, flashing
+        logical                 :: first, flashing, looking
     END TYPE
 
     type(NPC), dimension(:), allocatable, target :: npcList
 
     integer(1), parameter       :: NPC_AFTER_FIRST = 1, NPC_AFTER_DISABLE = 2, NPC_AFTER_SECONDARY = 3
+    integer(1)                  :: NPC_TYPE
 
     contains
 !
@@ -282,7 +283,7 @@ MODULE GameMap
             call changeAllSpritesTo(n, objName, returnSpriteName(n), LAYER_PLAYGROUND)
         case(TYPE_NPC_1, TYPE_NPC_2)
             if (loadType == NORMAL_ADD) &
-                call addOrUpdateNPCList(n, NPC_AFTER_SECONDARY, 1, "", "", "")
+                call addOrUpdateNPCList(n, NPC_AFTER_SECONDARY, 0, "", "", "", 0)
         end select
 
     end subroutine
@@ -758,7 +759,7 @@ MODULE GameMap
     subroutine checkForClosestUnitToInteractWith(b)
         integer(1)               :: b
         integer(4)               :: closestDist, tempDist
-        integer(1), parameter    :: maxDist = 55
+        integer(1), parameter    :: maxDist = 55, lookDist = 110
         integer(8)               :: ind
         integer(4)               :: x1, x2, y1, y2
         type(SpritePoz), pointer :: that, closest, f
@@ -800,7 +801,15 @@ MODULE GameMap
                                              layerblocks(b)%spriteList(that%ind)%h)
 
            tempDist = (x2 - x1)**2 + (y2 - y1)**2
-            
+
+           if (tempDist < int(lookDist, 4)**2) then
+               select case(that%typFlag) 
+               case(TYPE_NPC_1, TYPE_NPC_2)
+                    CALL getNPCbyName(p1, that%name, .TRUE.)  
+                    if (p1%looking) call makeUnitFacing(that, playerOnMap)
+               end select 
+           end if             
+
            if (tempDist < closestDist .AND. tempDist <= int(maxDist, 4)**2) then
                closest     => that
                closestDist = tempDist
@@ -808,7 +817,13 @@ MODULE GameMap
        end do
 
        if (associated(closest)) then
+           select case(closest%typFlag) 
+           case(TYPE_NPC_1, TYPE_NPC_2)
+                CALL getNPCbyName(p1, closest%name, .TRUE.)  
+           end select  
+
            if (getInGameControl(PRESS_ATTACK) .EQV. .FALSE.) then
+ 
                if (layerblocks(b)%spriteList(closest%ind)%tempFilter          == -1 .AND. & 
                    layerblocks(b)%spriteList(closest%ind)%tempFilterCountDown ==  0       &
                    ) then  
@@ -817,7 +832,6 @@ MODULE GameMap
     
                    select case(closest%typFlag) 
                    case(TYPE_NPC_1, TYPE_NPC_2)  
-                        CALL getNPCbyName(p1, closest%name, .TRUE.)  
                         flash = p1%flashing 
                    end select 
     
@@ -827,8 +841,6 @@ MODULE GameMap
 
                select case(closest%typFlag) 
                case(TYPE_NPC_1, TYPE_NPC_2) 
-                    CALL getNPCbyName(p1, closest%name, .TRUE.)  
-
                     waitingExternalAction = getActionForNPC(closest%name)
                     p1%first = .FALSE.                        
 
@@ -910,6 +922,9 @@ MODULE GameMap
             newDir = "NE"
         end select
     
+        if (layerBlocks(unit%bufferNum)%spriteList(unit%ind)%imageF%name == &
+            unit%objectD%getSprite("stand" // trim(newDir))) return
+
         call unit%changeSprite( &
             unit%objectD%getSprite("stand" // trim(newDir)))
     
@@ -1940,6 +1955,7 @@ MODULE GameMap
                                  case(TYPE_AREA)   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_AREA) 
                                  case(TYPE_NPC_1, TYPE_NPC_2)   
+                                      NPC_TYPE = selectedUnit%objectD%objType  
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_NPC)  
                                  case default   
                                       call getUnitNameDialog(IDD_UNIT_SETTINGS_NAME_ONLY)  
@@ -2297,7 +2313,7 @@ MODULE GameMap
         character(NAME_MAX_LEN)                            :: unitName, newName, prim, sec
         integer                                            :: dialogNum, num
         integer(1)                                         :: rc
-        integer(4)                                         :: bigNum, radio, checkbox, primary, secondary
+        integer(4)                                         :: bigNum, radio, checkbox, primary, secondary, checkbox2
         type(Area)      , pointer                          :: areaP
         type(objectData), pointer                          :: objectP 
         type(NPC)       , pointer                          :: p
@@ -2456,6 +2472,7 @@ MODULE GameMap
               end if  
               call WDialogGetRadioButton(IDF_AFTER_FIRST_1   , radio    )
               call WDialogGetCheckBox(   IDF_Flashing        , checkBox )
+              call WDialogGetCheckBox(   IDF_Looking         , checkBox2)
               call WDialogGetMenu(       IDF_PRIMARY_ACTION  , primary  )
               call WDialogGetMenu(       IDF_SECONDARY_ACTION, secondary)
 
@@ -2471,7 +2488,7 @@ MODULE GameMap
                   sec = ""
               end if          
 
-              call addOrUpdateNPCList(unitName, radio, checkBox, prim, sec, newName)                
+              call addOrUpdateNPCList(unitName, radio, checkBox, prim, sec, newName, checkBox2)                
 
         case default
               CALL WDialogGetString(ID_UnitName, unitName)
@@ -2487,6 +2504,7 @@ MODULE GameMap
         call WDialogPutOption(     IDF_SECONDARY_ACTION, 0)
         call WDialogPutRadioButton(IDF_AFTER_FIRST_1)
         call WDialogPutCheckBox(   IDF_Flashing, DISABLED)
+        call WDialogPutCheckBox(   IDF_Looking , DISABLED)
     end subroutine
 
     subroutine resetNPC(p)
@@ -2502,6 +2520,12 @@ MODULE GameMap
                 call WDialogPutCheckBox(IDF_Flashing, ENABLED)
             else
                 call WDialogPutCheckBox(IDF_Flashing, DISABLED)
+            end if
+
+            if (p%looking) then
+                if (NPC_TYPE /= TYPE_NPC_2) call WDialogPutCheckBox(IDF_LOOKING, ENABLED)
+            else
+                call WDialogPutCheckBox(IDF_LOOKING, DISABLED)
             end if
 
             call WDialogPutRadioButton(IDF_AFTER_FIRST_1 - 1 + p%mode)
@@ -2520,6 +2544,7 @@ MODULE GameMap
             call WDialogPutOption( IDF_SECONDARY_ACTION, 0) 
             call WDialogFieldState(IDF_SECONDARY_ACTION, DISABLED)
             call WDialogPutCheckBox(IDF_Flashing, DISABLED)
+            call WDialogPutCheckBox(IDF_Looking , DISABLED)
             newState = DISABLED    
         else
             call WDialogGetRadioButton(IDF_AFTER_FIRST_1, option)
@@ -2538,8 +2563,13 @@ MODULE GameMap
         call WDialogFieldState(IDF_AFTER_FIRST_2, newState)
         call WDialogFieldState(IDF_AFTER_FIRST_3, newState)
         call WDialogFieldState(IDF_FLASHING     , newState)
-
-    end subroutine
+        if (NPC_TYPE == TYPE_NPC_1) then
+            call WDialogFieldState(IDF_LOOKING, newState)
+        else
+            call WDialogPutCheckBox(IDF_LOOKING, DISABLED)
+            call WDialogFieldState(IDF_LOOKING, DISABLED)
+        end if
+            end subroutine
 
     subroutine putOnRollDown(rollDown, list, c)
         character(*)                                       :: c
@@ -2606,6 +2636,7 @@ MODULE GameMap
 
                 select case(WinfoDialog(CurrentDialog))
                 case(IDD_UNIT_SETTINGS_NPC)
+                     if (NPC_TYPE /= TYPE_NPC_1) call WDialogPutCheckBox(IDF_Looking, DISABLED)
                      call setNPCFields()
                 end select
             end if
@@ -3120,6 +3151,7 @@ MODULE GameMap
          ind        = ind + 1   
 
          fullD(ind) = merge(1, 0, npcList(ind2)%flashing) 
+         if (npcList(ind2)%looking) fullD(ind) = fullD(ind) + 2 
          ind        = ind + 1   
 
       end do  
@@ -3162,9 +3194,9 @@ MODULE GameMap
 
     end subroutine 
 
-    subroutine addOrUpdateNPCList(name, mode, flash, primary, secondary, newName)
+    subroutine addOrUpdateNPCList(name, mode, flash, primary, secondary, newName, look)
         character(*)                         :: name, primary, secondary, newName
-        integer                              :: mode, flash
+        integer                              :: mode, flash, look
         type(NPC), pointer                   :: p
         integer                              :: rc
         type(NPC), dimension(:), allocatable :: tempList
@@ -3200,6 +3232,7 @@ MODULE GameMap
         end if
 
         p%flashing      = (flash /= 0)
+        p%looking       = (look  /= 0)
         p%mode          = mode
         p%primaryAction = primary
         p%first         = .TRUE.
@@ -3713,6 +3746,7 @@ MODULE GameMap
                offset                       = offset + 1
      
                npcList(num)%flashing        = btest(d(offset) , 0)
+               npcList(num)%looking         = btest(d(offset) , 1)
                offset                       = offset + 1
                  
             end do

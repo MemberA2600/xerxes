@@ -1,0 +1,25 @@
+#                   #
+#  Testing Trigger  #
+#                   #
+
+ startMap?
+ call(spawnUnits),
+ deactivate!
+
+ distance(XerxesHealerMap,Einstein,<=,120)?
+ call(oldManLook)!	
+
+ distance(XerxesHealerMap,Einstein,<=,80),
+ every(0,0,3)?
+ call(oldManFlash)!
+
+ distance(XerxesHealerMap,Einstein,<=,80),
+ pressed(ATTACK),
+ ifValue(oldManSpoken,=,F)?
+ call(oldManSpeak1),
+ deactivate!
+
+ distance(XerxesHealerMap,Einstein,<=,80),
+ pressed(ATTACK),
+ ifValue(oldManSpoken,=,T)?
+ call(oldManSpeak2)!

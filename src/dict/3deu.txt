@@ -211,3 +211,4 @@ playFirstAction => Erstes Ereignis wiederholen
 disable => Deaktivieren
 playSecondaryAction => Zweites Ereignis ausführen
 flashing => Blinkend
+paramsNotCompatible => Die Parametern sind nicht kompatibel

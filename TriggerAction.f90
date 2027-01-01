@@ -1738,6 +1738,11 @@ MODULE TriggerAction
         do num = 1, size(checkThese), 1
            currTyps = getTyps(statementStruct%params(checkThese(num))%str, .FALSE.) 
 
+           !call displayDebug(statementStruct%params(checkThese(num))%str)
+           !call displayDebugNum(currTyps(1))  
+           !call displayDebugNum(currTyps(2))  
+           !call displayDebugNum(currTyps(3))  
+
            if (currTyps(1) == VAR_NULL) cycle 
 
            if   (currTyps(1) /= VAR_INT .AND. (onlyIntAlloved)) then
@@ -1777,17 +1782,17 @@ MODULE TriggerAction
         if (printRoutineNames) call writeOutDebug("getTyps")
 
         typs = VAR_NULL
-        
-        if (isNum(param, .TRUE.)) then
-            typs(1) = VAR_INT
-            typs(2) = TYPE_EMPTY    
-            return
-        end if
 
         temp = boolToIntStr(param)
         if (temp == "T" .OR. temp == "F") then
             typs(1) = VAR_INT
             typs(2) = TYPE_BOOL 
+            return
+        end if
+        
+        if (isNum(param, .TRUE.)) then
+            typs(1) = VAR_INT
+            typs(2) = TYPE_EMPTY    
             return
         end if
 
@@ -1798,10 +1803,15 @@ MODULE TriggerAction
             list = mapVars
         else    
             call fetchAllSetVarsToMapVars(list)
+            !call displayDebugNumTxt("Num of Variables: ", size(list))    
+
         end if    
 
         if (allocated(list)) then
+            !call displayDebug("param: " // param)
             do num = 1, size(list), 1
+               !call displayDebug("name: " // list(num)%name)
+
                if (list(num)%name == param) then 
                    typs(1) = list(num)%var%typ
                    typs(2) = TYPE_EMPTY 
@@ -1811,6 +1821,12 @@ MODULE TriggerAction
                    end if      
                    
                    typs(3) = TYPE_VARIABLE  
+
+                   !call displayDebug(list(num)%name) 
+                   !call displayDebugNum(typs(1)) 
+                   !call displayDebugNum(typs(2)) 
+                   !call displayDebugNum(typs(3)) 
+
                    return 
                end if 
             end do

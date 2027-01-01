@@ -8,7 +8,7 @@
 //
 // Winteracter resource script
 //
-// Modified : 31/dec./2026 16:30:45
+// Modified : 01/jan./2027 10:38:47
 //
 ///////////////////////////////////////////////////
 //
@@ -17,11 +17,11 @@
 //*WN* NMENU       1
 //*WN* NITEM       41
 //*WN* NDIALOG     16
-//*WN* NFIELD      217
+//*WN* NFIELD      218
 //*WN* NTOOLBAR    0
 //*WN* NTOOLTIP    0
 //*WN* NIMAGE      1
-//*WN* NIDENTIFIER 276
+//*WN* NIDENTIFIER 277
 //*WN* NINCLUDE    0
 //*WN* NOPTROW     0
 ///////////////////////////////////////////////////
@@ -300,6 +300,7 @@
 #define IDF_PRIMARY_ACTION               1206
 #define IDF_FLASHING                     1207
 #define ID_Reset                         1208
+#define IDF_LOOKING                      1209
 
 ///////////////////////////////////////////////////
 //
@@ -779,6 +780,7 @@ BEGIN
   CONTROL "",IDF_SECONDARY_ACTION,"COMBOBOX",WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_GROUP | WS_TABSTOP | CBS_DROPDOWN | CBS_HASSTRINGS,9,122,103,17
   CONTROL "Flashing",IDF_FLASHING,"BUTTON",WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_AUTOCHECKBOX | BS_TEXT,9,43,57,14
   CONTROL "Reset",ID_Reset,"BUTTON",WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_TEXT,73,148,47,14
+  CONTROL "Looking",IDF_LOOKING,"BUTTON",WS_CHILD | WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_AUTOCHECKBOX | BS_TEXT,71,43,57,14
 END
 
 IDD_UNIT_SETTINGS_NPC RCDATA
@@ -788,6 +790,7 @@ BEGIN
 "1203 0 \n"
 "1204 0 \n"
 "1207 0 \n"
+"1209 0 \n"
 "[Menus] \n"
 "[Lengths] \n"
 "1168 25 \n"
